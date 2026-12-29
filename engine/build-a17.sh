@@ -24,8 +24,6 @@
 #                   1 runs lunch/m in Containerfile's Docker image instead
 #   BUILD_NETWORK   docker network for the build, default none; set bridge if the build needs to download
 #   WITH_GAPPS      true/false -> ANDROID_USE_GAPPS (default: the product's own default, true)
-#   USE_FORKS       1 (default) syncs hardware/waydroid, external/minigbm and device/waydroid/waydroid from
-#                   the Howarddj/*-nvidia forks (manifests/); 0 uses WayDroid-ATV's and applies patches/ instead
 # Nothing here pushes or uploads anything.
 set -o pipefail   # no -u/-e: AOSP envsetup.sh and its shell functions are not set -u clean
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -103,12 +101,7 @@ sync() {
     # same as WayDroid-ATV's BUILDING.md: the generator drops 00-remotes/01-removes/02-waydroid.xml into local_manifests
     local gen="https://raw.githubusercontent.com/WayDroid-ATV/android_vendor_waydroid/$ATV_VENDOR_BRANCH/manifest_scripts/generate-manifest.sh"
     curl -fsSL "$gen" | bash || die "generate-manifest.sh failed"
-    if [ "$USE_FORKS" = 1 ]; then
-        cp "$HERE/manifests/90-nvidia-forks.xml" .repo/local_manifests/ || die "cannot install the forks manifest"
-        echo "using the nvidia forks for: $FORK_PATHS"
-    else
-        rm -f .repo/local_manifests/90-nvidia-forks.xml
-    fi
+    rm -f .repo/local_manifests/90-nvidia-forks.xml   # left by kit versions that synced Howarddj's forks
     repo sync -c --no-tags --no-clone-bundle -j"$JOBS" || die "repo sync failed (re-run sync; it resumes)"
     if [ ! -f .a17-base-patches-applied ]; then
         ( export TERM=dumb; . build/envsetup.sh >/dev/null && apply-waydroid-patches ) 2>&1 | tee .a17-base-patches.log |
@@ -121,13 +114,10 @@ sync() {
 patches() {
     step "kit patches"
     [ -f "$TREE/.a17-base-patches-applied" ] || die "run the sync stage first"
-    refresh_forks
+    drop_forks
     local dir proj p n=0
     while IFS= read -r dir; do
         proj=${dir#"$HERE"/patches/}
-        if [ "$USE_FORKS" = 1 ] && [[ " $FORK_PATHS " == *" $proj "* ]]; then
-            echo "skipped: $proj (synced from its fork, which already carries these patches)"; continue
-        fi
         [ -e "$TREE/$proj/.git" ] || die "no project $proj in $TREE for the patches in $dir"
         for p in "$dir"/*.patch; do
             # a patch is applied when its commit is there (a later patch of the series can change the lines an
@@ -168,17 +158,17 @@ mesa_tools_libs() {
     echo "$n librar$([ $n = 1 ] && echo y || echo ies) joined; all match their checksums"
 }
 
-# The forks (manifests/90-nvidia-forks.xml) carry this kit's own changes, and fixes land there first, so they
-# are re-synced on every run: a few seconds for three shallow projects, no full --resync needed.
-refresh_forks() {
-    [ "$USE_FORKS" = 1 ] || return 0
+# Kit versions before 2026.12.29.27 synced hardware/waydroid, external/minigbm and device/waydroid/waydroid from
+# Howarddj's *-nvidia forks, which carried the same commits as patches/. A tree from then still has the forks
+# manifest: drop it and re-sync those three projects from WayDroid-ATV, so patches/ applies to them like everywhere else.
+OLD_FORK_PATHS="hardware/waydroid external/minigbm device/waydroid/waydroid"
+drop_forks() {
     [ -f "$TREE/.repo/local_manifests/90-nvidia-forks.xml" ] || return 0
-    local before after p
-    before=$(for p in $FORK_PATHS; do git -C "$TREE/$p" rev-parse --short HEAD 2>/dev/null; done | tr '\n' ' ')
-    ( cd "$TREE" && repo sync -c --no-tags --no-clone-bundle --force-sync $FORK_PATHS ) >/dev/null 2>&1 ||
-        { echo "WARNING: could not update the forks ($FORK_PATHS); building with what is there" >&2; return 0; }
-    after=$(for p in $FORK_PATHS; do git -C "$TREE/$p" rev-parse --short HEAD 2>/dev/null; done | tr '\n' ' ')
-    if [ "$before" = "$after" ]; then echo "forks up to date ($after)"; else echo "forks updated: $before-> $after"; fi
+    step "switch $OLD_FORK_PATHS from the old forks to WayDroid-ATV"
+    rm -f "$TREE/.repo/local_manifests/90-nvidia-forks.xml"
+    # shellcheck disable=SC2086
+    ( cd "$TREE" && repo sync -c --no-tags --no-clone-bundle --force-sync $OLD_FORK_PATHS ) ||
+        die "re-syncing $OLD_FORK_PATHS from WayDroid-ATV failed (run the build again; it retries)"
 }
 
 # Newer Wayland protocol XMLs for hwcomposer.waydroid (overlays/external/wayland-protocols).

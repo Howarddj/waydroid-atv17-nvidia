@@ -1,0 +1,57 @@
+# Fixes to send upstream
+
+Most of the kit's patches only make sense with waydroid-nvidia's vendor image. These four fix bugs that affect every
+WayDroid-ATV Android 17 build, so they are worth offering upstream. If one is merged, delete the kit's copy (the build
+also skips a patch whose commit subject is already in the tree).
+
+Each pull request needs a temporary fork of the target repository (GitHub's "Fork", then delete it after the merge).
+
+## 1. Keyboard layout is never loaded: WayDroid-ATV/android_device_waydroid_waydroid
+
+- Base branch: `lineage-24.0`
+- Patch: [`upstream/0001-device-Install-the-TV-key-layout-under-the-Waydroid-.patch`](upstream/0001-device-Install-the-TV-key-layout-under-the-Waydroid-.patch)
+  (one line in `device.mk`). This is the neutral fix; the kit's own patch, which also maps Esc to Back and F1 to Home,
+  stays in the kit.
+- Title: `device: Install the TV key layout under the Waydroid keyboard's name`
+- Description:
+
+  > Waydroid's keyboard reaches Android as the input device `wayland_keyboard` (vendor 0001, product 0001), so
+  > Android looks for `Vendor_0001_Product_0001.kl` or `wayland_keyboard.kl` and falls back to `Generic.kl`.
+  > `Generic_ATV.kl` is never loaded, so its Enter -> DPAD_CENTER mapping has no effect
+  > (`dumpsys input` shows `Generic.kl` for the device). This installs it as `wayland_keyboard.kl`.
+
+## 2. Apps that resolve the host name crash: WayDroid-ATV/android_system_core
+
+- Base branch: `lineage-24.0`
+- Patch: [`../engine/patches/system/core/0001-rootdir-resolve-the-Waydroid-container-s-hostname.patch`](../engine/patches/system/core/0001-rootdir-resolve-the-Waydroid-container-s-hostname.patch)
+  (adds `waydroid` to the `127.0.0.1` line of `rootdir/etc/hosts`)
+- Title: `rootdir: resolve the Waydroid container's hostname`
+- Description:
+
+  > The LXC container is named `waydroid` and that is the hostname Android sees, but nothing resolves it. Apps that
+  > look up their own host name get `UnknownHostException`; Kodi aborts at start-up (CheckJNI on userdebug:
+  > `No pending exception expected: java.net.UnknownHostException: Unable to resolve host "waydroid"`).
+
+## 3. Developer options crash TV Settings: WayDroid-ATV/android_frameworks_base
+
+- Base branch: `lineage-24.0`
+- Patch: [`../engine/patches/frameworks/base/0002-usb-getCurrentFunctions-reports-none-without-a-USB-d.patch`](../engine/patches/frameworks/base/0002-usb-getCurrentFunctions-reports-none-without-a-USB-d.patch)
+- Title: `usb: getCurrentFunctions reports none without a USB device port`
+- Description:
+
+  > Waydroid has no USB device port, so `UsbService.mDeviceManager` is null and `getCurrentFunctions()` throws
+  > `IllegalStateException` (`Preconditions.checkState`). TV Settings calls it from
+  > `DevelopmentFragment.updateUsbConfigurationValues` when Developer options open, and crashes. Return
+  > `FUNCTION_NONE` instead.
+
+## 4. Setup loops on Android TV without GApps: LineageOS packages_apps_SetupWizard
+
+- WayDroid-ATV does not fork SetupWizard, so this one goes to LineageOS through Gerrit
+  (`review.lineageos.org`, project `LineageOS/android_packages_apps_SetupWizard`, branch `lineage-24.0`), not a pull
+  request. It may only matter for Waydroid; if in doubt, report it to WayDroid-ATV as an issue first.
+- Patch: [`../engine/patches/packages/apps/SetupWizard/0001-SetupWizard-finish-setup-on-Android-TV-without-GMS.patch`](../engine/patches/packages/apps/SetupWizard/0001-SetupWizard-finish-setup-on-Android-TV-without-GMS.patch)
+- What it fixes: on a leanback device without Google Mobile Services, SetupWizard's `com.android.wizard.LOAD` start
+  fails and setup restarts in a loop, so the device never reaches the launcher. The patch marks setup complete
+  (`DEVICE_PROVISIONED`, `USER_SETUP_COMPLETE`, `TV_USER_SETUP_COMPLETE`) and finishes.
+
+Patches 1 to 3 were checked with `git apply --check` against WayDroid-ATV's current `lineage-24.0` branches.

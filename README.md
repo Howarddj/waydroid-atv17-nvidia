@@ -81,9 +81,9 @@ vendor image back, which doesn't match the Android 17 system: use `./run.sh inst
 ## Inside
 
 - `run.sh` - the tool. `engine/build-a17.sh` - the build it drives. `engine/patches/` - source changes, one directory per
-  tree project. `engine/product/` - the product layer (device and vendor). `engine/manifests/` - the forks.
-  `engine/tools/` - helpers.
+  tree project. `engine/product/` - the product layer (device and vendor). `engine/tools/` - helpers.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) - how it is put together and why each change is there.
-- [docs/UPDATING.md](docs/UPDATING.md) - keeping the forks and patches on top of WayDroid-ATV.
+- [docs/UPDATING.md](docs/UPDATING.md) - keeping the patches on top of WayDroid-ATV, and sending fixes upstream.
+- [docs/UPSTREAM.md](docs/UPSTREAM.md) - the fixes worth sending to WayDroid-ATV and LineageOS.
 - [docs/NOTICE.md](docs/NOTICE.md) - third-party sources and licences.
 - Logs go to `logs/`, built images and packages to `output/`.

@@ -18,8 +18,7 @@ stack, built from the same tree so the two match.
 |---|---|
 | LineageOS 24.0 + WayDroid-ATV `manifests-37` | `repo sync` (`engine/pins.env`) |
 | Waydroid base patches for SDK 37 | WayDroid-ATV `android_vendor_waydroid`, applied by `apply-waydroid-patches` |
-| `hardware/waydroid`, `external/minigbm`, `device/waydroid/waydroid` | Howarddj's `*-nvidia` forks (`engine/manifests/90-nvidia-forks.xml`) |
-| Changes to other projects | `engine/patches/<project path>/*.patch`, applied with `git am -3` |
+| The kit's changes | `engine/patches/<project path>/*.patch`, applied with `git am -3` to the synced trees |
 | Product `lineage_nvidia_waydroid_tv_x86_64` | `engine/product/device/nvidia-prolapse` (inherits WayDroid-ATV's TV product) |
 | nvidia-prolapse vendor modules | `engine/product/vendor/nvidia-prolapse` |
 | Driver bundle, ANGLE | the installed waydroid-nvidia package (`/usr/lib/waydroid-nvidia/native/release`) |
@@ -50,7 +49,7 @@ declare them:
   copy given one with `patchelf` (the installed file stays byte-identical). The decoders register with rank 16.
 - **Google TV apps** (see below).
 
-### minigbm (`external/minigbm`, fork branch `lineage-24.0-nvidia`)
+### minigbm (`external/minigbm`, on WayDroid-ATV `lineage-24.0`)
 
 Android 17's `gbm_mesa_internals.cpp` was restructured (a fixed `supported_formats` list, `unmask64()`, lazy wrapper
 import, LINEAR for hardware codec buffers on x86), so waydroid-nvidia's seven Android 13 patches were re-done as six:
@@ -64,14 +63,14 @@ import, LINEAR for hardware codec buffers on x86), so waydroid-nvidia's seven An
 
 The Android 13 YV12-for-decoders patch is not needed: Android 17 already accepts YVU420 and sizes the carrier itself.
 
-### hwcomposer (`hardware/waydroid`, fork branch `lineage-23.0-nvidia`)
+### hwcomposer (`hardware/waydroid`, on WayDroid-ATV `lineage-23.0`)
 
 WayDroid-ATV's A17 manifest takes `hardware/waydroid` from its `lineage-23.0` branch. That hwcomposer has diverged far
-from the upstream one waydroid-nvidia patches, so the fork replaces `hwcomposer/` with waydroid-nvidia's (upstream
+from the upstream one waydroid-nvidia patches, so patch 0001 replaces `hwcomposer/` with waydroid-nvidia's (upstream
 Waydroid `lineage-20` plus its 23 patches: dmabuf feedback and modifiers, prime copy to the compositor's GPU,
 presentation timing, resize handling and so on) and keeps ATV's `interfaces/`:
 
-| Commit | |
+| Patch | |
 |---|---|
 | 0001 | use the waydroid-nvidia hwcomposer |
 | 0002 | BGRA8888 is treated as RGBA8888 for wl_shm (from ATV) |
@@ -84,7 +83,7 @@ presentation timing, resize handling and so on) and keeps ATV's `interfaces/`:
 `engine/overlays/external/wayland-protocols` supplies the Wayland protocol XMLs this hwcomposer needs where the tree's
 copies are older (copied only when the tree declares a lower interface version).
 
-### Device tree (`device/waydroid/waydroid`, fork branch `lineage-24.0-nvidia`)
+### Device tree (`device/waydroid/waydroid`, on WayDroid-ATV `lineage-24.0`)
 
 - **seccomp**: the media codec processes may make the syscalls NVK and the Rust RM backend use when they lock a
   gralloc buffer (`eventfd2`, `poll`, `ppoll`, `getdents64`, `statx`, ...).
@@ -162,7 +161,7 @@ vendor ELFs that are neither in `/vendor` nor LLNDK), the crash buffer, package 
 
 ## Builds after the first
 
-- The forks are re-synced on every run (a few seconds); everything else only with `--resync`.
+- Sources are re-synced only with `--resync`; the kit's patches are checked on every run and applied where missing.
 - `m installclean` runs when the GApps setting or the Google TV app set changes, so no old APKs stay in `out/`.
 - An incremental build needs about 15 GB free; the first one about 300 GB.
 - `engine/tools/check-patches.sh` re-checks, without an Android tree, that the kit's patches still apply to
