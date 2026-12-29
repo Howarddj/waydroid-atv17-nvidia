@@ -104,6 +104,9 @@ sync() {
     rm -f .repo/local_manifests/90-nvidia-forks.xml{,.old}   # left by kit versions that synced Howarddj's forks
     # --force-sync: a project whose source changed (those three, from the old forks to WayDroid-ATV) gets its git
     # metadata replaced instead of stopping the sync. None of the Waydroid base patches touch them.
+    # a sync moves every project to its upstream and drops the Waydroid base patches committed on top, so they have
+    # to be applied again after it (apply-waydroid-patches skips what is already there)
+    rm -f .a17-base-patches-applied
     repo sync -c --no-tags --no-clone-bundle --force-sync -j"$JOBS" || die "repo sync failed (re-run sync; it resumes)"
     if [ ! -f .a17-base-patches-applied ]; then
         ( export TERM=dumb; . build/envsetup.sh >/dev/null && apply-waydroid-patches ) 2>&1 | tee .a17-base-patches.log |
