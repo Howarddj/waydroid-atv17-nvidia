@@ -102,7 +102,9 @@ sync() {
     local gen="https://raw.githubusercontent.com/WayDroid-ATV/android_vendor_waydroid/$ATV_VENDOR_BRANCH/manifest_scripts/generate-manifest.sh"
     curl -fsSL "$gen" | bash || die "generate-manifest.sh failed"
     rm -f .repo/local_manifests/90-nvidia-forks.xml{,.old}   # left by kit versions that synced Howarddj's forks
-    repo sync -c --no-tags --no-clone-bundle -j"$JOBS" || die "repo sync failed (re-run sync; it resumes)"
+    # --force-sync: a project whose source changed (those three, from the old forks to WayDroid-ATV) gets its git
+    # metadata replaced instead of stopping the sync. None of the Waydroid base patches touch them.
+    repo sync -c --no-tags --no-clone-bundle --force-sync -j"$JOBS" || die "repo sync failed (re-run sync; it resumes)"
     if [ ! -f .a17-base-patches-applied ]; then
         ( export TERM=dumb; . build/envsetup.sh >/dev/null && apply-waydroid-patches ) 2>&1 | tee .a17-base-patches.log |
             grep -E "Project|Applying|Conflicts|Already|INFO|WARNING|ALERT" || true
