@@ -1,0 +1,67 @@
+From 17483d13815ad2081cbdba120fe987fa805513b8 Mon Sep 17 00:00:00 2001
+From: waydroid-nvidia port <port@localhost>
+Date: Sun, 13 Dec 2026 09:59:47 +0000
+Subject: [PATCH 3/5] hwcomposer: Don't draw a framebuffer target without a
+ handle
+
+SurfaceFlinger might have no client target buffer on its first
+present, so the FRAMEBUFFER_TARGET layer arrives with a null handle
+and non_compositing_window_mode asserted on it. Reset the per frame
+state in setup_set() as well: the indices pointed into the previous
+frame's hwLayers[].
+
+(cherry picked from WayDroid-ATV commit 2c141e2, applied by hand to the
+mode code only; get_wl_buffer already has a null-handle check)
+---
+ hwcomposer/modes/waydroid_mode_impl.h | 21 ++++++++++++++++++++-
+ 1 file changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/hwcomposer/modes/waydroid_mode_impl.h b/hwcomposer/modes/waydroid_mode_impl.h
+index 432c21b..7c38c44 100644
+--- a/hwcomposer/modes/waydroid_mode_impl.h
++++ b/hwcomposer/modes/waydroid_mode_impl.h
+@@ -173,6 +173,12 @@ class non_compositing_window_mode : public virtual waydroid_mode {
+     }
+ 
+     int setup_set(waydroid_hwc_composer_device_1 *, hwc_display_contents_1_t *contents) override {
++        // Don't keep indices from the previous frame around,
++        // they point into a different hwLayers[].
++        m_draw_framebuffer_at = UNSET_VALUE;
++        m_framebuffer_target = nullptr;
++        m_framebuffer_target_index = UNSET_VALUE;
++
+         static int dbg_count = 0;
+         bool dbg = (dbg_count++ % 2000) == 0;
+         for (size_t i = 0; i < contents->numHwLayers; ++i) {
+@@ -196,6 +202,20 @@ class non_compositing_window_mode : public virtual waydroid_mode {
+                 break;
+             }
+         }
++
++        /* On its first present SurfaceFlinger has no client target buffer
++         * yet, so the FRAMEBUFFER_TARGET layer comes with a null handle.
++         * There is nothing to draw then. */
++        if (m_draw_framebuffer_at != UNSET_VALUE && (!m_framebuffer_target || !m_framebuffer_target->handle)) {
++            static unsigned nofbt_count = 0;
++            if (nofbt_count++ % 300 == 0)
++                ALOGW("%s, frame not drawn (%u times)",
++                      m_framebuffer_target ? "framebuffer target has no handle"
++                                           : "no framebuffer target in frame", nofbt_count);
++            m_draw_framebuffer_at = UNSET_VALUE;
++            m_framebuffer_target = nullptr;
++            m_framebuffer_target_index = UNSET_VALUE;
++        }
+         return 0;
+     }
+     int handle_layer(waydroid_hwc_composer_device_1 *pdev, hwc_layer_1 *hwc_layer, size_t i) override {
+@@ -206,7 +226,6 @@ class non_compositing_window_mode : public virtual waydroid_mode {
+          */
+         int res = 0;
+         if (i == m_draw_framebuffer_at) {
+-            assert(m_framebuffer_target->handle);
+             window *window = derived()->get_window(pdev);
+ 
+             res = apply_hwc_layer_to_window(pdev, m_framebuffer_target, m_framebuffer_target_index, window);
+-- 
+2.43.0
+

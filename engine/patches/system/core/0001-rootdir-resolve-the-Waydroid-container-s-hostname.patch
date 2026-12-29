@@ -1,0 +1,24 @@
+From b600aae49d1f3e2b6c369ec4ffb0218bd80ed001 Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Mon, 28 Dec 2026 20:11:17 +0000
+Subject: [PATCH] rootdir: resolve the Waydroid container's hostname
+
+Waydroid's LXC container is named waydroid, and that is the hostname
+Android sees, but nothing resolves it. Apps that look their own host
+name up crash on the UnknownHostException (Kodi aborts at start-up
+under CheckJNI). Resolve it to the loopback address.
+---
+ rootdir/etc/hosts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rootdir/etc/hosts b/rootdir/etc/hosts
+index 649151c..87eaa6b 100644
+--- a/rootdir/etc/hosts
++++ b/rootdir/etc/hosts
+@@ -1,2 +1,2 @@
+-127.0.0.1       localhost
++127.0.0.1       localhost waydroid
+ ::1             ip6-localhost
+-- 
+2.43.0
+

@@ -1,0 +1,33 @@
+From 7cc7e2dbaa6635bceeb6f64d0a664d9c3a591ce4 Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Mon, 28 Dec 2026 18:31:00 +0000
+Subject: [PATCH] usb: getCurrentFunctions reports none without a USB device
+ port
+
+Without a USB device manager (no gadget port, as on Waydroid)
+getCurrentFunctions threw IllegalStateException, which crashes TV
+Settings when it opens Developer options. Report FUNCTION_NONE instead.
+---
+ services/usb/java/com/android/server/usb/UsbService.java | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/services/usb/java/com/android/server/usb/UsbService.java b/services/usb/java/com/android/server/usb/UsbService.java
+index ba7b776..c9c3e6a 100644
+--- a/services/usb/java/com/android/server/usb/UsbService.java
++++ b/services/usb/java/com/android/server/usb/UsbService.java
+@@ -967,7 +967,11 @@ public class UsbService extends IUsbManager.Stub {
+     @Override
+     public long getCurrentFunctions() {
+         getCurrentFunctions_enforcePermission();
+-        Preconditions.checkState(mDeviceManager != null);
++        // no USB device port (Waydroid, emulators): report no functions instead of throwing, so callers that
++        // only read the state (TV Settings' developer options) keep working
++        if (mDeviceManager == null) {
++            return UsbManager.FUNCTION_NONE;
++        }
+         return mDeviceManager.getCurrentFunctions();
+     }
+ 
+-- 
+2.43.0
+

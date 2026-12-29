@@ -1,0 +1,99 @@
+From 33709b2a43022a57a1910c9d13a254ddf046f5f1 Mon Sep 17 00:00:00 2001
+From: Howarddj <Howarddj@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 19:45:30 +0000
+Subject: [PATCH] hwcomposer: Serve vendor.waydroid.window@1.3
+
+The Android 17 framework (WayDroidService, DisplayContent) asks for
+IWaydroidWindow 1.3 and the device manifests declare 1.3, but this
+hwcomposer only implemented 1.2, so the framework never got the HAL and
+retried it, flooding the log with lazy-HAL start attempts. Implement
+1.3; its task events drive multi-window task tracking, which this
+hwcomposer does not do, so they are accepted and ignored.
+---
+ hwcomposer/Android.bp         |  1 +
+ hwcomposer/WaydroidWindow.cpp | 18 ++++++++++++++++++
+ hwcomposer/WaydroidWindow.h   | 15 +++++++++++++--
+ 3 files changed, 32 insertions(+), 2 deletions(-)
+
+diff --git a/hwcomposer/Android.bp b/hwcomposer/Android.bp
+index 03e5043..68f9cb0 100644
+--- a/hwcomposer/Android.bp
++++ b/hwcomposer/Android.bp
+@@ -37,6 +37,7 @@ cc_library_shared {
+         "vendor.waydroid.window@1.0",
+         "vendor.waydroid.window@1.1",
+         "vendor.waydroid.window@1.2",
++        "vendor.waydroid.window@1.3",
+     ],
+     static_libs: [
+         "libwayland_client_static",
+diff --git a/hwcomposer/WaydroidWindow.cpp b/hwcomposer/WaydroidWindow.cpp
+index f45bc81..4d8ec46 100644
+--- a/hwcomposer/WaydroidWindow.cpp
++++ b/hwcomposer/WaydroidWindow.cpp
+@@ -151,4 +151,22 @@ Return<void> WaydroidWindow::setIdleInhibit(const hidl_string& task, bool enable
+     return Void();
+ }
+ 
++// Methods from ::vendor::waydroid::window::V1_3::IWaydroidWindow follow (accepted, not tracked).
++Return<void> WaydroidWindow::taskCreated(uint32_t, const hidl_string&, const hidl_string&) {
++    return Void();
++}
++
++Return<void> WaydroidWindow::taskRemoved(uint32_t) {
++    return Void();
++}
++
++Return<void> WaydroidWindow::taskFocusChanged(uint32_t, bool) {
++    return Void();
++}
++
++Return<void> WaydroidWindow::taskListSnapshot(uint32_t,
++                                              const hidl_vec<V1_3::IWaydroidWindow::TaskInfo>&) {
++    return Void();
++}
++
+ }  // namespace vendor::waydroid::window::implementation
+diff --git a/hwcomposer/WaydroidWindow.h b/hwcomposer/WaydroidWindow.h
+index 8e7592c..3b49730 100644
+--- a/hwcomposer/WaydroidWindow.h
++++ b/hwcomposer/WaydroidWindow.h
+@@ -16,7 +16,7 @@
+ 
+ #pragma once
+ 
+-#include <vendor/waydroid/window/1.2/IWaydroidWindow.h>
++#include <vendor/waydroid/window/1.3/IWaydroidWindow.h>
+ #include <hidl/MQDescriptor.h>
+ #include <hidl/Status.h>
+ 
+@@ -32,7 +32,7 @@ using ::android::hardware::Return;
+ using ::android::hardware::Void;
+ using ::android::sp;
+ 
+-struct WaydroidWindow : public V1_2::IWaydroidWindow {
++struct WaydroidWindow : public V1_3::IWaydroidWindow {
+   public:
+     WaydroidWindow(struct display *display);
+     // Methods from ::vendor::waydroid::window::V1_0::IWaydroidWindow follow.
+@@ -43,6 +43,17 @@ struct WaydroidWindow : public V1_2::IWaydroidWindow {
+ 
+     // Methods from ::vendor::waydroid::window::V1_2::IWaydroidWindow follow.
+     Return<void> setIdleInhibit(const hidl_string& packageName, bool enabled) override;
++
++    // Methods from ::vendor::waydroid::window::V1_3::IWaydroidWindow follow. The framework's task
++    // events for multi-window mode; this hwcomposer does not track tasks, so they are accepted and
++    // ignored (full UI and single-window modes do not use them).
++    Return<void> taskCreated(uint32_t taskID, const hidl_string& packageName,
++                             const hidl_string& componentName) override;
++    Return<void> taskRemoved(uint32_t taskID) override;
++    Return<void> taskFocusChanged(uint32_t taskID, bool focused) override;
++    Return<void> taskListSnapshot(
++            uint32_t generation,
++            const hidl_vec<V1_3::IWaydroidWindow::TaskInfo>& tasks) override;
+   private:
+     struct display *mDisplay;
+ };
+-- 
+2.43.0
+

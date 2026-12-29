@@ -1,0 +1,80 @@
+// The nvidia-prolapse Codec2 NVDEC service, rebuilt against this Android 17 tree.
+//
+// The release bundle's service binary was compiled against Android 13's Codec2/HIDL headers and crashes
+// on Android 17's libcodec2_hidl / android.hardware.media.c2 libraries (C++ ABI of the utils classes).
+// The bundle's binary still goes into /odm/bin/hw (Android.mk: waydroid-nvidia's installer checks it is
+// byte-identical to the bundle and gates it), but the init service runs this build: the same C++ shim and
+// the same Rust codec2 core, from the driver commit the bundle records (BUILD-RECORD.json "driver"),
+// compiled here. build-a17.sh's product stage fills prebuilts/nvc2/ (sources, libcodec2.a, the .rc).
+
+cc_prebuilt_library_static {
+    name: "libnvc2_codec2_rust",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["prebuilts/nvc2/libcodec2.a"],
+}
+
+// Link-time stand-in for the bundle's libnv_bionic_native.so (nv_video_*); Android.mk installs the file. The
+// bundle's file has no DT_SONAME, so build-a17.sh (nvc2_sources) links against a copy given one: without it the
+// service NEEDs the build path of this module and cannot start.
+cc_prebuilt_library_shared {
+    name: "libnv_bionic_native_nvc2_link",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["prebuilts/nvc2/libnv_bionic_native.so"],
+    installable: false,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_binary {
+    name: "android.hardware.media.c2@1.2-service-nvprolapse-a17",
+    vendor: true,
+    relative_install_path: "hw",
+    compile_multilib: "64",
+    defaults: ["libcodec2-hidl-defaults"],
+    srcs: [
+        "prebuilts/nvc2/c2/service.cpp",
+        "prebuilts/nvc2/c2/NvC2Component.cpp",
+    ],
+    local_include_dirs: [
+        "prebuilts/nvc2/c2",
+        "prebuilts/nvc2/core",
+        "prebuilts/nvc2/video",
+    ],
+    include_dirs: [
+        "external/minigbm/cros_gralloc",
+        "external/minigbm",
+    ],
+    header_libs: [
+        "libarect_headers",
+        "libcodec2_soft_common_headers",
+        "libnativewindow_headers",
+        "libsystem_headers",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder",
+        "libcodec2_soft_common",
+        "libcutils",
+        "libdl",
+        "libhwminijail",
+        "liblog",
+        "libnv_bionic_native_nvc2_link",
+        "libstagefright_foundation",
+        "libutils",
+    ],
+    static_libs: [
+        "libnvc2_codec2_rust",
+        "libunwind",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wno-unused-parameter",
+        "-Wno-invalid-specialization",
+        "-Wno-error",
+    ],
+    init_rc: ["prebuilts/nvc2/android.hardware.media.c2@1.2-service-nvprolapse-a17.rc"],
+}

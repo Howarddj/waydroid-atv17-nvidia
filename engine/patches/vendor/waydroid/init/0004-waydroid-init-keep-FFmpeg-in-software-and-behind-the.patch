@@ -1,0 +1,36 @@
+From 17489abbc3cb63cb6c8e6b66848ac7b183ebd340 Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Tue, 29 Dec 2026 00:38:36 +0000
+Subject: [PATCH] waydroid-init: keep FFmpeg in software and behind the NVIDIA
+ decoders
+
+debug.ffmpeg-codec2.hwaccel.drm=0 was not enough: libffmpeg_utils
+starts VA-API whenever media.sf.hwaccel is 1, and the FFmpeg Codec2
+service still died on eventfd (seccomp) for every VP9 stream, so
+SmartTube played nothing. Set media.sf.hwaccel=0 for the nvidia-prolapse
+image, and rank FFmpeg's video decoders (512) after c2.nvprolapse.*
+(16) so players use the NVIDIA hardware decoders first.
+---
+ waydroid-init/main.cpp | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/waydroid-init/main.cpp b/waydroid-init/main.cpp
+index 05bbeb7..31ce4f2 100644
+--- a/waydroid-init/main.cpp
++++ b/waydroid-init/main.cpp
+@@ -88,7 +88,11 @@ int main(int argc, char **argv) {
+         // (VulkanManager: queueCount < kRequestedQueueCount aborts every app); NVK here exposes one.
+         // GLES (ANGLE or nvrm) has no such requirement.
+         settings.updateSetting("debug.hwui.renderer", "skiagl");
+-        settings.updateSetting("media.sf.hwaccel", "1");
++        // FFmpeg's hardware path is gated on media.sf.hwaccel (libffmpeg_utils), not only on the drm switch
++        // below: keep it off, and rank FFmpeg's video decoders after c2.nvprolapse.* (rank 16) so players pick
++        // the NVIDIA ones first and FFmpeg stays the software fallback
++        settings.updateSetting("media.sf.hwaccel", "0");
++        settings.updateSetting("debug.ffmpeg-codec2.rank.video", "512");
+         // hardware decode is the nvidia-prolapse Codec2 service (c2.nvprolapse.*); FFmpeg's VA-API path would
+         // open the GPU through NVK from inside the FFmpeg Codec2 service, whose seccomp policy kills it
+         settings.updateSetting("debug.ffmpeg-codec2.hwaccel.drm", "0");
+-- 
+2.43.0
+

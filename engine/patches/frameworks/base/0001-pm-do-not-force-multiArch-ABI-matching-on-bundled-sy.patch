@@ -1,0 +1,38 @@
+From 229d91d99dbd69d0cd5410f3625c97c653ec83c9 Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Mon, 28 Dec 2026 15:39:27 +0000
+Subject: [PATCH] pm: do not force multiArch ABI matching on bundled system
+ apps
+
+Android 15+ rejects a multiArch app that targets SDK 35+ unless its native
+libraries cover every ABI the device runs natively. WayDroid-ATV's x86_64 TV
+GApps ship an x86-only PrebuiltGmsCorePano, which is then not installed, and
+the GMS split-permission (com.google.android.gms.permission.ACTIVITY_RECOGNITION)
+it would define crashes system_server at boot. Keep the strict check for
+installed and updated apps only.
+---
+ .../java/com/android/server/pm/PackageAbiHelperImpl.java    | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/pm/PackageAbiHelperImpl.java b/services/core/java/com/android/server/pm/PackageAbiHelperImpl.java
+index 639d02c..468bc35 100644
+--- a/services/core/java/com/android/server/pm/PackageAbiHelperImpl.java
++++ b/services/core/java/com/android/server/pm/PackageAbiHelperImpl.java
+@@ -386,9 +386,13 @@ final class PackageAbiHelperImpl implements PackageAbiHelper {
+                 // Force the match for these cases
+                 // 1. pkg.getTargetSdkVersion >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                 // 2. cpuAbiOverride is null. If it is non-null, it is set via shell for testing
++                // 3. not a bundled app of the system image: its ABIs were chosen when the image was
++                //    built (an x86_64 image can carry an x86-only prebuilt such as GmsCore), and
++                //    rejecting it here leaves the device without it
+                 final boolean forceMatch =
+                         pkg.getTargetSdkVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+-                        && cpuAbiOverride == null;
++                        && cpuAbiOverride == null
++                        && !(isSystemApp && !isUpdatedSystemApp);
+ 
+                 String[] supported32BitAbis = forceMatch ? getNativelySupported32BitAbis()
+                         : Build.SUPPORTED_32_BIT_ABIS;
+-- 
+2.43.0
+

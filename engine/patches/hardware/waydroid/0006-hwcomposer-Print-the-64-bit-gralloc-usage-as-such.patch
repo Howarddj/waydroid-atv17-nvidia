@@ -1,0 +1,42 @@
+From a65ef7ed6cd83b4e24529fc3423f96d72f1eef5c Mon Sep 17 00:00:00 2001
+From: Howarddj <Howarddj@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 12:09:53 +0000
+Subject: [PATCH] hwcomposer: Print the 64-bit gralloc usage as such
+
+Android 17's minigbm made cros_gralloc_handle::usage an int64_t, so the
+two dmabuf attach logs printing it with %x failed to build under
+-Werror,-Wformat (gralloc_handler.cpp:427 and :434).
+---
+ hwcomposer/gralloc_handler.cpp | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/hwcomposer/gralloc_handler.cpp b/hwcomposer/gralloc_handler.cpp
+index 368438e..d5b2998 100644
+--- a/hwcomposer/gralloc_handler.cpp
++++ b/hwcomposer/gralloc_handler.cpp
+@@ -420,18 +420,18 @@ std::unique_ptr<buffer> create_buffer_cros(display *display, const buffer_metada
+     for (unsigned i = 0; i < n; i++)
+         planes[i] = { cros_handle->fds[i], cros_handle->offsets[i], cros_handle->strides[i] };
+     if (n == 1)
+-        ALOGI("attach dmabuf: %ux%u fmt 0x%x stride %u mod 0x%llx usage 0x%x",
++        ALOGI("attach dmabuf: %ux%u fmt 0x%x stride %u mod 0x%llx usage 0x%llx",
+               metadata.width, metadata.height, cros_handle->format,
+               cros_handle->strides[0],
+               (unsigned long long)cros_handle->format_modifier,
+-              cros_handle->usage);
++              (unsigned long long)cros_handle->usage);
+     else
+         ALOGI("attach dmabuf: %ux%u fmt 0x%x planes %u (offset/stride %u/%u, %u/%u, %u/%u) "
+-              "mod 0x%llx usage 0x%x",
++              "mod 0x%llx usage 0x%llx",
+               metadata.width, metadata.height, cros_handle->format, n,
+               planes[0].offset, planes[0].stride, planes[1].offset, planes[1].stride,
+               n > 2 ? planes[2].offset : 0, n > 2 ? planes[2].stride : 0,
+-              (unsigned long long)cros_handle->format_modifier, cros_handle->usage);
++              (unsigned long long)cros_handle->format_modifier, (unsigned long long)cros_handle->usage);
+     return create_dmabuf_wl_buffer(display, metadata, planes, n, cros_handle->format, cros_handle->format_modifier, handle);
+ }
+ std::unique_ptr<buffer> create_buffer_android(display *display, const buffer_metadata& metadata, buffer_handle_t handle) {
+-- 
+2.43.0
+

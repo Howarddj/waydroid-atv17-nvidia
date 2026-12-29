@@ -1,0 +1,84 @@
+From 35a486c5b3265e45d3a2ce6389c7dd661f9a436b Mon Sep 17 00:00:00 2001
+From: nvidia-prolapse <nvidia-prolapse@localhost>
+Date: Sun, 13 Dec 2026 02:12:17 +0000
+Subject: [PATCH 5/6] gbm_mesa: map and import into the wrapper whatever the
+ allocation usage
+
+gbm_mesa_bo_map() refused buffers whose allocation usage had no SW bit. Those flags are
+the usage the buffer was allocated with; gralloc does not tie a lock's CPU usage to it,
+and a hardware decoder's NV12/P010 output block (usage VIDEO_DECODER) is locked for CPU
+reads by CCodec in ByteBuffer mode (lockYCbCr). The wrapper bo is already imported lazily
+on the first map in A17, so drop the check and report a failed driver setup as an error
+instead of dereferencing a null driver.
+
+Port of nvidia-prolapse minigbm 0005 to WayDroid-ATV lineage-24.0, which already defers
+the import to gbm_mesa_bo_map.
+---
+ gbm_mesa_driver/gbm_mesa_internals.cpp | 28 +++++++++++++++++---------
+ 1 file changed, 19 insertions(+), 9 deletions(-)
+
+diff --git a/gbm_mesa_driver/gbm_mesa_internals.cpp b/gbm_mesa_driver/gbm_mesa_internals.cpp
+index cdc4e03..cbbe3dc 100644
+--- a/gbm_mesa_driver/gbm_mesa_internals.cpp
++++ b/gbm_mesa_driver/gbm_mesa_internals.cpp
+@@ -552,6 +552,11 @@ static int gbm_mesa_gbm_bo_import(struct bo *bo)
+ 	auto priv = (GbmMesaBoPriv *)bo->priv;
+ 
+ 	auto drv = gbm_mesa_get_or_init_driver(bo->drv, true);
++	if (drv == nullptr) {
++		drv_loge("Failed to init gbm driver: cannot import %.4s %ux%u for CPU access",
++			 (const char *)&bo->meta.format, bo->meta.width, bo->meta.height);
++		return -EINVAL;
++	}
+ 	auto wr = drv->wrapper;
+ 
+ 	uint32_t s_format = bo->meta.format;
+@@ -603,11 +608,12 @@ int gbm_mesa_bo_get_plane_fd(struct bo *bo, size_t plane)
+ 
+ void *gbm_mesa_bo_map(struct bo *bo, struct vma *vma, uint32_t map_flags)
+ {
+-	if (!(bo->meta.use_flags & BO_USE_SW_MASK)) {
+-		drv_loge("Can't map buffer without BO_USE_SW_MASK");
+-		return MAP_FAILED;
+-	}
+-
++	/*
++	 * No BO_USE_SW_MASK check: bo->meta.use_flags is the usage the buffer was *allocated*
++	 * with, and gralloc does not tie a lock's CPU usage to it. A buffer allocated for
++	 * GPU/codec use only (a hardware decoder's NV12/P010 output block) is still locked
++	 * for CPU reads by CCodec (lockYCbCr). The wrapper bo is imported on the first map.
++	 */
+ 	auto priv = (GbmMesaBoPriv *)bo->priv;
+ 	if (!priv->gbm_bo) {
+ 		if (gbm_mesa_gbm_bo_import(bo) != 0)
+@@ -615,6 +621,11 @@ void *gbm_mesa_bo_map(struct bo *bo, struct vma *vma, uint32_t map_flags)
+ 	}
+ 
+ 	auto drv = gbm_mesa_get_or_init_driver(bo->drv, true);
++	if (drv == nullptr) {
++		drv_loge("Failed to init gbm driver: cannot map %.4s %ux%u",
++			 (const char *)&bo->meta.format, bo->meta.width, bo->meta.height);
++		return MAP_FAILED;
++	}
+ 	auto wr = drv->wrapper;
+ 
+ 	vma->length = bo->meta.total_size;
+@@ -642,12 +653,11 @@ void *gbm_mesa_bo_map(struct bo *bo, struct vma *vma, uint32_t map_flags)
+ 
+ int gbm_mesa_bo_unmap(struct bo *bo, struct vma *vma)
+ {
+-	if (!(bo->meta.use_flags & BO_USE_SW_MASK)) {
+-		drv_loge("Can't unmap buffer without BO_USE_SW_MASK");
++	auto drv = gbm_mesa_get_or_init_driver(bo->drv, true);
++	if (drv == nullptr) {
++		drv_loge("Failed to init gbm driver: cannot unmap");
+ 		return -EINVAL;
+ 	}
+-
+-	auto drv = gbm_mesa_get_or_init_driver(bo->drv, true);
+ 	auto wr = drv->wrapper;
+ 
+ 	auto priv = (GbmMesaBoPriv *)bo->priv;
+-- 
+2.43.0
+

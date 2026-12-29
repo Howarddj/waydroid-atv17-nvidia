@@ -1,0 +1,33 @@
+From 42da4c70bb6f1bfe07ca90d05124aabba4550fbc Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Mon, 28 Dec 2026 20:11:17 +0000
+Subject: [PATCH] waydroid-init: no FFmpeg hardware decode with the
+ nvidia-prolapse vendor image
+
+The nvidia-prolapse image does hardware decode in its own Codec2
+service. With debug.ffmpeg-codec2.hwaccel.drm=1 the FFmpeg Codec2
+service also tried VA-API, which opens the GPU through NVK, and its
+seccomp policy aborted it on eventfd (SIGSYS) as soon as an app
+decoded VP9 with it.
+---
+ waydroid-init/main.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/waydroid-init/main.cpp b/waydroid-init/main.cpp
+index 3f8ce9d..05bbeb7 100644
+--- a/waydroid-init/main.cpp
++++ b/waydroid-init/main.cpp
+@@ -89,7 +89,9 @@ int main(int argc, char **argv) {
+         // GLES (ANGLE or nvrm) has no such requirement.
+         settings.updateSetting("debug.hwui.renderer", "skiagl");
+         settings.updateSetting("media.sf.hwaccel", "1");
+-        settings.updateSetting("debug.ffmpeg-codec2.hwaccel.drm", "1");
++        // hardware decode is the nvidia-prolapse Codec2 service (c2.nvprolapse.*); FFmpeg's VA-API path would
++        // open the GPU through NVK from inside the FFmpeg Codec2 service, whose seccomp policy kills it
++        settings.updateSetting("debug.ffmpeg-codec2.hwaccel.drm", "0");
+         settings.updateSetting("debug.ffmpeg-codec2.pixel_format", "RGBX_8888");
+     } else if (gpuUtils.gpuKernelDriverName.starts_with("nvidia")) {
+         Log::warn("Unsupported NVIDIA kernel driver detected");
+-- 
+2.43.0
+

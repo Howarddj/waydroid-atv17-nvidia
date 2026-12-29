@@ -1,0 +1,31 @@
+From 1f72620207a6d64c3f221e17f40d7298438f419d Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Mon, 28 Dec 2026 15:19:01 +0000
+Subject: [PATCH] waydroid-init: HWUI on GLES with the nvidia-prolapse vendor
+ image
+
+Android 17's HWUI aborts every app when the Vulkan graphics queue family has
+fewer queues than it requests (VulkanManager::initialize, queueCount <
+kRequestedQueueCount). Use skiagl there.
+---
+ waydroid-init/main.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/waydroid-init/main.cpp b/waydroid-init/main.cpp
+index 77ef634..3f8ce9d 100644
+--- a/waydroid-init/main.cpp
++++ b/waydroid-init/main.cpp
+@@ -84,6 +84,10 @@ int main(int argc, char **argv) {
+         settings.updateSetting("ro.hardware.egl",     egl);
+         settings.updateSetting("ro.hardware.vulkan",  "nvidia");
+         settings.updateSetting("ro.hardware.gralloc", "minigbm_gbm_mesa");
++        // Android 17's HWUI Vulkan backend needs more than one queue in the graphics queue family
++        // (VulkanManager: queueCount < kRequestedQueueCount aborts every app); NVK here exposes one.
++        // GLES (ANGLE or nvrm) has no such requirement.
++        settings.updateSetting("debug.hwui.renderer", "skiagl");
+         settings.updateSetting("media.sf.hwaccel", "1");
+         settings.updateSetting("debug.ffmpeg-codec2.hwaccel.drm", "1");
+         settings.updateSetting("debug.ffmpeg-codec2.pixel_format", "RGBX_8888");
+-- 
+2.43.0
+

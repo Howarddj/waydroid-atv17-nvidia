@@ -1,0 +1,51 @@
+From 6b95f579e12ff37de8b3a38114a98011155c1fff Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Mon, 28 Dec 2026 14:17:41 +0000
+Subject: [PATCH] waydroid-init: use the GPU with the nvidia-prolapse vendor
+ image
+
+waydroid-init treats the proprietary NVIDIA kernel driver as unsupported and
+falls back to software rendering (gralloc default, ANGLE on pastel). Android 17
+has no gralloc 2 mapper any more, so that fallback aborts SurfaceFlinger
+(gralloc-mapper is missing). With waydroid-nvidia's nvidia-prolapse vendor
+image (ro.vendor.nvidia_prolapse.version) the GPU works: use minigbm_gbm_mesa,
+the nvidia Vulkan HAL and the host's GLES choice (angle or nvrm).
+---
+ waydroid-init/main.cpp | 21 ++++++++++++++++++++-
+ 1 file changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/waydroid-init/main.cpp b/waydroid-init/main.cpp
+index 14f86c4..77ef634 100644
+--- a/waydroid-init/main.cpp
++++ b/waydroid-init/main.cpp
+@@ -68,7 +68,26 @@ int main(int argc, char **argv) {
+ 
+     GpuUtils gpuUtils(renderNode, swRendering);
+ 
+-    if (gpuUtils.gpuKernelDriverName.starts_with("nvidia")) {
++    // waydroid-nvidia's nvidia-prolapse vendor image drives the proprietary NVIDIA kernel driver itself
++    // (NVK + Rust RM for Vulkan, ANGLE or nvrm for GLES, minigbm gbm_mesa + its wrapper for gralloc). The
++    // image says so with ro.vendor.nvidia_prolapse.version; then the host's choices in waydroid.prop stand
++    // instead of the software-rendering fallback. These settings are set first, so the generic ones below
++    // do not replace them (WaydroidSettings::updateSetting keeps the first value).
++    const bool nvProlapse = !swRendering && gpuUtils.gpuKernelDriverName.starts_with("nvidia") &&
++                            !base::GetProperty("ro.vendor.nvidia_prolapse.version", "").empty();
++
++    if (nvProlapse) {
++        string egl = base::GetProperty("ro.hardware.egl", "angle");
++        if (egl != "nvrm") egl = "angle";
++        Log::info("nvidia-prolapse vendor image {}: NVIDIA GPU through NVK, GLES {}",
++                  base::GetProperty("ro.vendor.nvidia_prolapse.version", ""), egl);
++        settings.updateSetting("ro.hardware.egl",     egl);
++        settings.updateSetting("ro.hardware.vulkan",  "nvidia");
++        settings.updateSetting("ro.hardware.gralloc", "minigbm_gbm_mesa");
++        settings.updateSetting("media.sf.hwaccel", "1");
++        settings.updateSetting("debug.ffmpeg-codec2.hwaccel.drm", "1");
++        settings.updateSetting("debug.ffmpeg-codec2.pixel_format", "RGBX_8888");
++    } else if (gpuUtils.gpuKernelDriverName.starts_with("nvidia")) {
+         Log::warn("Unsupported NVIDIA kernel driver detected");
+         settings.updateSetting("ro.waydroid.unsupported_nvidia_kmd", "1");
+     }
+-- 
+2.43.0
+

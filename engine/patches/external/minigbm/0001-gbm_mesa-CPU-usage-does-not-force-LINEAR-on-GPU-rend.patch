@@ -1,0 +1,54 @@
+From 0fe58df07f832532255b7b8d65efbad3b1ef1e3d Mon Sep 17 00:00:00 2001
+From: nvidia-prolapse <nvidia-prolapse@localhost>
+Date: Fri, 16 Oct 2026 19:55:46 +0300
+Subject: [PATCH 1/6] gbm_mesa: CPU usage does not force LINEAR on GPU render
+ targets
+
+Applies to https://github.com/waydroid/android_external_minigbm
+16844babfbd83d7c206ca22256257cbf26ca7de1 ("gralloc: Handle PixelFormat::R_8").
+
+gbm_mesa_bo_create() set force_linear for every buffer with BO_USE_SW_MASK.
+A buffer the GPU renders into (BO_USE_RENDERING / BO_USE_FRONT_RENDERING)
+that is also CPU-mapped then becomes LINEAR, which a GPU may not be able to
+render to (NVIDIA's EGL imports LINEAR dma-bufs external-only). Keep
+needs_map_stride for every CPU-mapped buffer, but force LINEAR only when the
+GPU does not render into it; the wrapper's map/unmap provide the linear CPU
+view of a tiled buffer and out_map_stride its pitch. Spoofed formats (the R8
+carrier) stay LINEAR as before.
+---
+ gbm_mesa_driver/gbm_mesa_internals.cpp | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/gbm_mesa_driver/gbm_mesa_internals.cpp b/gbm_mesa_driver/gbm_mesa_internals.cpp
+index 649bca7..ed56d23 100644
+--- a/gbm_mesa_driver/gbm_mesa_internals.cpp
++++ b/gbm_mesa_driver/gbm_mesa_internals.cpp
+@@ -310,7 +310,16 @@ int gbm_mesa_bo_create2(struct bo *bo, uint32_t width, uint32_t height, uint32_t
+ 
+ 	auto wr = drv->wrapper;
+ 
++	/*
++	 * CPU access needs a mappable buffer (needs_map_stride), but it forces a
++	 * LINEAR layout only when the GPU does not also render into the buffer.
++	 * A render target with CPU usage (e.g. SurfaceFlinger's screenshot buffer,
++	 * SW_READ/WRITE_OFTEN | HW_RENDER) keeps the layout the backend chooses;
++	 * the backend's map/unmap provide the linear CPU view (as Mesa's
++	 * gbm_bo_map does for tiled buffers) and out_map_stride its pitch.
++	 */
+ 	bool sw_mask = unmask64(&use_flags, BO_USE_SW_MASK);
++	const bool gpu_render = (use_flags & (BO_USE_RENDERING | BO_USE_FRONT_RENDERING)) != 0;
+ 
+ 	struct alloc_args alloc_args = {
+ 		.gbm = drv->gbm_dev,
+@@ -318,7 +327,7 @@ int gbm_mesa_bo_create2(struct bo *bo, uint32_t width, uint32_t height, uint32_t
+ 		.height = height,
+ 		.drm_format = wr->get_gbm_format(format) ? format : 0,
+ 		.use_scanout = unmask64(&use_flags, BO_USE_SCANOUT | BO_USE_CURSOR),
+-		.force_linear = sw_mask,
++		.force_linear = sw_mask && !gpu_render,
+ 		.needs_map_stride = sw_mask,
+ 	};
+ 
+-- 
+2.43.0
+

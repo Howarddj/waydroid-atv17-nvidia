@@ -1,0 +1,101 @@
+From 269523f8e12622b91198b888416cfcaf593c26b2 Mon Sep 17 00:00:00 2001
+From: waydroid-nvidia port <port@localhost>
+Date: Sun, 13 Dec 2026 10:00:21 +0000
+Subject: [PATCH 5/5] hwcomposer: Handle buffer creation failures
+
+buffer members were left uninitialized, so a partially built buffer hit
+~buffer() with a garbage wl_buffer pointer and garbage shm_data.
+Zero-initialize them and guard the destructor. Also check the
+android_wlegl calls.
+
+(cherry picked from WayDroid-ATV commit 2f69c11, applied by hand; the
+create_buffer_missing_android_wlegl selector change is not taken)
+---
+ hwcomposer/gralloc_handler.cpp | 14 ++++++++++++++
+ hwcomposer/wayland-hwc.cpp     |  4 ++--
+ hwcomposer/wayland-hwc.h       | 12 ++++++------
+ 3 files changed, 22 insertions(+), 8 deletions(-)
+
+diff --git a/hwcomposer/gralloc_handler.cpp b/hwcomposer/gralloc_handler.cpp
+index 1cfca8a..368438e 100644
+--- a/hwcomposer/gralloc_handler.cpp
++++ b/hwcomposer/gralloc_handler.cpp
+@@ -294,6 +294,11 @@ std::unique_ptr<buffer> create_prime_wl_buffer(display *display, const buffer_me
+ 
+ std::unique_ptr<buffer> create_android_wl_buffer(display *display, const buffer_metadata& metadata, buffer_handle_t handle)
+ {
++    if (!display->android_wlegl) {
++        ALOGE("create_android_wl_buffer called without android_wlegl");
++        return nullptr;
++    }
++
+     std::unique_ptr<buffer> buf { new buffer() };
+ 
+     buf->metadata = metadata;
+@@ -305,6 +310,10 @@ std::unique_ptr<buffer> create_android_wl_buffer(display *display, const buffer_
+     memcpy(the_ints, handle->data + handle->numFds, handle->numInts * sizeof(int));
+     android_wlegl_handle *wlegl_handle = android_wlegl_create_handle(display->android_wlegl, handle->numFds, &ints);
+     wl_array_release(&ints);
++    if (!wlegl_handle) {
++        ALOGE("android_wlegl_create_handle failed");
++        return nullptr;
++    }
+ 
+     for (int i = 0; i < handle->numFds; i++) {
+         android_wlegl_handle_add_fd(wlegl_handle, handle->data[i]);
+@@ -312,6 +321,11 @@ std::unique_ptr<buffer> create_android_wl_buffer(display *display, const buffer_
+ 
+     buf->wl_buffer = android_wlegl_create_buffer(display->android_wlegl, buf->metadata.width, buf->metadata.height, buf->metadata.pixel_stride, metadata.format, GRALLOC_USAGE_HW_RENDER, wlegl_handle);
+     android_wlegl_handle_destroy(wlegl_handle);
++    if (!buf->wl_buffer) {
++        ALOGE("android_wlegl_create_buffer failed for format=%u stride=%u %ux%u handle=%p",
++              metadata.format, metadata.pixel_stride, metadata.width, metadata.height, handle);
++        return nullptr;
++    }
+ 
+     wl_buffer_add_listener(buf->wl_buffer, &buffer_listener, nullptr);
+ 
+diff --git a/hwcomposer/wayland-hwc.cpp b/hwcomposer/wayland-hwc.cpp
+index 8ef25db..f809b67 100644
+--- a/hwcomposer/wayland-hwc.cpp
++++ b/hwcomposer/wayland-hwc.cpp
+@@ -110,9 +110,9 @@ struct buffer;
+ buffer::~buffer() {
+     if (prime)
+         prime_release_source(prime_source);   /* wl_buffer belongs to the copy-target pool */
+-    else
++    else if (wl_buffer)
+         wl_buffer_destroy(wl_buffer);
+-    if (isShm)
++    if (isShm && shm_data && shm_data != MAP_FAILED)
+         munmap(shm_data, size);
+ }
+ 
+diff --git a/hwcomposer/wayland-hwc.h b/hwcomposer/wayland-hwc.h
+index a85fc7d..36d6882 100644
+--- a/hwcomposer/wayland-hwc.h
++++ b/hwcomposer/wayland-hwc.h
+@@ -141,14 +141,14 @@ constexpr bool operator!=(const buffer_metadata &lhs, const buffer_metadata &rhs
+ }
+ 
+ struct buffer {
+-    struct wl_buffer *wl_buffer;
++    struct wl_buffer *wl_buffer = nullptr;
+ 
+-    buffer_handle_t handle;
+-    buffer_metadata metadata;
++    buffer_handle_t handle = nullptr;
++    buffer_metadata metadata {};
+ 
+-    bool isShm;
+-    void *shm_data;
+-    int size;
++    bool isShm = false;
++    void *shm_data = nullptr;
++    int size = 0;
+     /* hwc_set() calls in a row in which no layer used this buffer; see
+      * prune_stale_cached_buffers() in hwcomposer.cpp. */
+     int unused_frames = 0;
+-- 
+2.43.0
+

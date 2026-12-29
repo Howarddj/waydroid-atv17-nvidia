@@ -1,0 +1,66 @@
+From 4c504aeb05258ebfff39cd69ca92e232e03dbc0c Mon Sep 17 00:00:00 2001
+From: nvidia-prolapse <nvidia-prolapse@localhost>
+Date: Sun, 13 Dec 2026 02:11:51 +0000
+Subject: [PATCH 3/6] gbm_mesa: FP16 and 1010102 render targets from the
+ wrapper
+
+A17 has no per-format combination table; its is_format_supported() list does not
+contain HAL_PIXEL_FORMAT_RGBA_FP16 (ABGR16161616F) or RGBA_1010102 (ABGR2101010), so
+they fail every allocation. Accept them, but only when the wrapper allocates them
+itself (get_gbm_format != 0): otherwise fail loudly instead of using the R8 carrier,
+which no GPU renders into.
+
+Port of nvidia-prolapse minigbm 0003 to WayDroid-ATV lineage-24.0.
+---
+ gbm_mesa_driver/gbm_mesa_internals.cpp | 21 ++++++++++++++++++++-
+ 1 file changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/gbm_mesa_driver/gbm_mesa_internals.cpp b/gbm_mesa_driver/gbm_mesa_internals.cpp
+index afd8a80..dc6b9f0 100644
+--- a/gbm_mesa_driver/gbm_mesa_internals.cpp
++++ b/gbm_mesa_driver/gbm_mesa_internals.cpp
+@@ -292,6 +292,19 @@ static const uint32_t supported_formats[] = {
+ 	DRM_FORMAT_YVU420_ANDROID, DRM_FORMAT_R8,
+ };
+ 
++/*
++ * HAL_PIXEL_FORMAT_RGBA_FP16 / RGBA_1010102 (cros_gralloc_convert_format) as GPU render
++ * targets, offered only when the wrapper allocates them itself (get_gbm_format != 0):
++ * otherwise minigbm would lay them out as an R8 carrier, which no GPU renders into.
++ */
++static const uint32_t wrapper_render_formats[] = { DRM_FORMAT_ABGR16161616F, DRM_FORMAT_ABGR2101010 };
++
++static bool is_wrapper_render_format(uint32_t format)
++{
++	return std::find(std::begin(wrapper_render_formats), std::end(wrapper_render_formats),
++			 format) != std::end(wrapper_render_formats);
++}
++
+ static bool is_format_supported(uint32_t format)
+ {
+ 	return std::find(std::begin(supported_formats), std::end(supported_formats), format) !=
+@@ -304,7 +317,7 @@ int gbm_mesa_bo_create2(struct bo *bo, uint32_t width, uint32_t height, uint32_t
+ 	uint64_t use_flags_copy = use_flags;
+ 
+ 	/* Check if format is supported */
+-	if (!is_format_supported(format)) {
++	if (!is_format_supported(format) && !is_wrapper_render_format(format)) {
+ 		char format_str[5] = { 0 };
+ 		memcpy(format_str, &format, 4);
+ 		drv_loge("Format %s is not supported", format_str);
+@@ -326,6 +339,12 @@ int gbm_mesa_bo_create2(struct bo *bo, uint32_t width, uint32_t height, uint32_t
+ 
+ 	auto wr = drv->wrapper;
+ 
++	if (is_wrapper_render_format(format) && wr->get_gbm_format(format) == 0) {
++		drv_loge("Format 0x%08x needs a wrapper that allocates it; '%s' does not", format,
++			 GBM_WRAPPER_NAME);
++		return -EINVAL;
++	}
++
+ 	/*
+ 	 * CPU access needs a mappable buffer (needs_map_stride), but it forces a
+ 	 * LINEAR layout only when the GPU does not also render into the buffer.
+-- 
+2.43.0
+

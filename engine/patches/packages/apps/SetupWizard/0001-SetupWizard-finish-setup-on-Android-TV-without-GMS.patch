@@ -1,0 +1,50 @@
+From 064f24f0ff22a03a99957502770520984c7f397e Mon Sep 17 00:00:00 2001
+From: waydroid-atv17-nvidia <kit@localhost>
+Date: Mon, 28 Dec 2026 15:33:55 +0000
+Subject: [PATCH] SetupWizard: finish setup on Android TV without GMS
+
+On Android TV the wizard hands over to the GMS TV setup when GMS is present.
+Without GMS it starts its own script, whose LOAD step cannot be started on
+Android 17 (Activity could not be started for Intent com.android.wizard.LOAD),
+so the activity crashes and is relaunched forever and Home never appears.
+Mark the device provisioned and setup complete instead and hand Home to the
+TV launcher.
+---
+ .../lineageos/setupwizard/SetupWizardActivity.kt   | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/app/src/main/java/org/lineageos/setupwizard/SetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/SetupWizardActivity.kt
+index 20d7796..27e45d1 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/SetupWizardActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/SetupWizardActivity.kt
+@@ -9,6 +9,7 @@ package org.lineageos.setupwizard
+ import android.content.Intent
+ import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+ import android.os.Bundle
++import android.provider.Settings
+ import android.util.Log
+ import androidx.appcompat.app.AppCompatActivity
+ import org.lineageos.setupwizard.util.SetupWizardUtils
+@@ -25,6 +26,19 @@ class SetupWizardActivity : AppCompatActivity() {
+             finish()
+             return
+         }
++        if (SetupWizardUtils.hasLeanback(this)) {
++            // Android TV without GMS: there is no TV setup flow to hand over to (the wizard's
++            // LOAD step cannot be started and the activity is relaunched forever), so finish
++            // setup here and let the TV launcher take over as Home.
++            Log.i(TAG, "Android TV without GMS: nothing to set up, marking setup complete")
++            Settings.Global.putInt(contentResolver, Settings.Global.DEVICE_PROVISIONED, 1)
++            Settings.Secure.putInt(contentResolver, Settings.Secure.USER_SETUP_COMPLETE, 1)
++            Settings.Secure.putInt(contentResolver, Settings.Secure.TV_USER_SETUP_COMPLETE, 1)
++            SetupWizardUtils.disableHome(this)
++            SetupWizardUtils.enableStatusBar()
++            finish()
++            return
++        }
+         SetupWizardUtils.enableComponent(this, WizardManager::class.java)
+         SetupWizardUtils.enableGesturalNavigation(this)
+         val scriptUri =
+-- 
+2.43.0
+

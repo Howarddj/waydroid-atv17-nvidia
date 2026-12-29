@@ -1,0 +1,28 @@
+From 53b6c38a9cbb53cc1013d3b3ab41e64dacba49df Mon Sep 17 00:00:00 2001
+From: waydroid-nvidia port <port@localhost>
+Date: Sun, 13 Dec 2026 09:59:17 +0000
+Subject: [PATCH 2/5] hwcomposer: Treat BGRA8888 as RGBA8888 in
+ ConvertHalFormatToShm
+
+This fixes booting on A16 (WayDroid-ATV a6215d5, by SupeChicken666).
+
+(cherry picked from commit a6215d5, applied by hand)
+---
+ hwcomposer/gralloc_handler.cpp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/hwcomposer/gralloc_handler.cpp b/hwcomposer/gralloc_handler.cpp
+index 2890ad6..3790aaa 100644
+--- a/hwcomposer/gralloc_handler.cpp
++++ b/hwcomposer/gralloc_handler.cpp
+@@ -56,6 +56,7 @@ namespace {
+             case HAL_PIXEL_FORMAT_RGBX_8888:
+                 fmt = WL_SHM_FORMAT_XRGB8888;
+                 break;
++            case HAL_PIXEL_FORMAT_BGRA_8888:
+             case HAL_PIXEL_FORMAT_RGBA_8888:
+                 fmt = WL_SHM_FORMAT_ARGB8888;
+                 break;
+-- 
+2.43.0
+

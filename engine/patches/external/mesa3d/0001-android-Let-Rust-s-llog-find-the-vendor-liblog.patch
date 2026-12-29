@@ -1,0 +1,37 @@
+From 8774f7515210b5455a7693affebe739cc241fb94 Mon Sep 17 00:00:00 2001
+From: waydroid-nvidia port <port@localhost>
+Date: Mon, 28 Dec 2026 09:23:21 +0000
+Subject: [PATCH] android: Let Rust's -llog find the vendor liblog
+
+Mesa links NVK's Rust code with the native libraries rustc reports for
+the Android target, which include -llog. The vendor liblog is passed to
+the link only by its full path (liblog.vendor.so), so lld failed with
+'unable to find library -llog' for libvulkan_nouveau.so.
+
+Symlink it as liblog.so into MESON_GEN_DIR and have the ld.lld wrapper
+there add its own directory as a library search path.
+---
+ android/mesa3d_cross.mk | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/android/mesa3d_cross.mk b/android/mesa3d_cross.mk
+index 53e8870..1ed7f38 100644
+--- a/android/mesa3d_cross.mk
++++ b/android/mesa3d_cross.mk
+@@ -252,8 +252,12 @@ $(MESON_GEN_FILES_TARGET): PREPROCESS_MESON_CONFIGS:=$(PREPROCESS_MESON_CONFIGS)
+ $(MESON_GEN_FILES_TARGET): MESON_GEN_DIR:=$(MESON_GEN_DIR)
+ $(MESON_GEN_FILES_TARGET): $(sort $(shell find -L $(MESA3D_TOP) -not -path '*/\.*'))
+ 	mkdir -p $(dir $@)
+-	echo -e '#!/bin/bash -e\nexec ld.lld "$${@/-lc++/}"' > $(dir $@)/ld.lld
++	echo -e '#!/bin/bash -e\nexec ld.lld -L"$$(dirname "$$0")" "$${@/-lc++/}"' > $(dir $@)/ld.lld
+ 	chmod +x $(dir $@)/ld.lld
++	# Rust's std for Android links with -llog, but the vendor liblog is only on the link line by its full
++	# path (liblog.vendor.so). Put a liblog.so next to the wrapper, whose own dir it adds with -L.
++	# Its soname is liblog.so either way, so the result is the same library.
++	$(foreach f,$(filter %/liblog.vendor.so %/liblog.so,$(m-lld-flags-cleaned)),ln -sf $(f) $(dir $@)/liblog.so;)
+ 	echo -e "[properties]\n"                                                                                                  \
+ 		"c_args = [$(foreach flag,$(call filter-c-flags,$(m-c-flags)),'$(flag)', ) \
+                            $(foreach inc,$(nospace-includes),'$(call abs-include,$(inc))', )'']\n" \
+-- 
+2.43.0
+
