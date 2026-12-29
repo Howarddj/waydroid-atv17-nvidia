@@ -101,7 +101,7 @@ sync() {
     # same as WayDroid-ATV's BUILDING.md: the generator drops 00-remotes/01-removes/02-waydroid.xml into local_manifests
     local gen="https://raw.githubusercontent.com/WayDroid-ATV/android_vendor_waydroid/$ATV_VENDOR_BRANCH/manifest_scripts/generate-manifest.sh"
     curl -fsSL "$gen" | bash || die "generate-manifest.sh failed"
-    rm -f .repo/local_manifests/90-nvidia-forks.xml   # left by kit versions that synced Howarddj's forks
+    rm -f .repo/local_manifests/90-nvidia-forks.xml{,.old}   # left by kit versions that synced Howarddj's forks
     repo sync -c --no-tags --no-clone-bundle -j"$JOBS" || die "repo sync failed (re-run sync; it resumes)"
     if [ ! -f .a17-base-patches-applied ]; then
         ( export TERM=dumb; . build/envsetup.sh >/dev/null && apply-waydroid-patches ) 2>&1 | tee .a17-base-patches.log |
@@ -163,12 +163,14 @@ mesa_tools_libs() {
 # manifest: drop it and re-sync those three projects from WayDroid-ATV, so patches/ applies to them like everywhere else.
 OLD_FORK_PATHS="hardware/waydroid external/minigbm device/waydroid/waydroid"
 drop_forks() {
-    [ -f "$TREE/.repo/local_manifests/90-nvidia-forks.xml" ] || return 0
+    local m="$TREE/.repo/local_manifests/90-nvidia-forks.xml"
+    [ -f "$m" ] || [ -f "$m.old" ] || return 0
     step "switch $OLD_FORK_PATHS from the old forks to WayDroid-ATV"
-    rm -f "$TREE/.repo/local_manifests/90-nvidia-forks.xml"
+    [ -f "$m" ] && mv -f "$m" "$m.old"   # repo reads only *.xml; kept until the re-sync worked, so a failure retries
     # shellcheck disable=SC2086
     ( cd "$TREE" && repo sync -c --no-tags --no-clone-bundle --force-sync $OLD_FORK_PATHS ) ||
         die "re-syncing $OLD_FORK_PATHS from WayDroid-ATV failed (run the build again; it retries)"
+    rm -f "$m.old"
 }
 
 # Newer Wayland protocol XMLs for hwcomposer.waydroid (overlays/external/wayland-protocols).
