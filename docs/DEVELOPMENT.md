@@ -121,6 +121,7 @@ Values already set in the host's `waydroid.cfg` `[properties]` take precedence o
 | `frameworks/base` 0001 | Android 15+ rejects multi-arch apps whose native libraries don't cover every ABI the device supports. Bundled system apps (the x86-only GMS Core in gapps_tv) are exempt again |
 | `frameworks/base` 0002 | `UsbService.getCurrentFunctions` reports no functions when there is no USB device port, instead of throwing; TV Settings' Developer options read it when they open |
 | `packages/apps/SetupWizard` 0001 | on Android TV without GMS, LineageOS SetupWizard loops on a Google intent; it now marks setup complete and finishes |
+| `packages/apps/Catapult` 0001 | each LineageOS TV launcher card inflates a clickable layout into itself, which took every touch, so the card's click listeners never ran: a mouse could not open anything on the home screen |
 | `system/core` 0001 | Waydroid's container hostname `waydroid` resolves to loopback; apps that look up their host name (Kodi) crash otherwise |
 
 ### Google TV apps

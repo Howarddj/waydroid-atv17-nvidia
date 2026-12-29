@@ -1,0 +1,81 @@
+From c74058334d5297fbd6dfe5b0c0a7a509be458183 Mon Sep 17 00:00:00 2001
+From: Howarddj <Howarddj@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 16:30:49 +0000
+Subject: [PATCH] Catapult: let mouse and touch clicks reach the cards
+
+Each card view inflates its layout into itself, and the layout's root
+LinearLayout was clickable as well. The inner view took every touch, so
+the click and long-click listeners on the card never ran: a mouse or a
+touch screen could not open anything on the home screen, only the
+remote's select key could. The inner layout only mirrors the card's
+state (duplicateParentState), so it no longer needs to be clickable.
+---
+ app/src/main/res/layout/app_card.xml               | 2 --
+ app/src/main/res/layout/favorites_add_app_card.xml | 1 -
+ app/src/main/res/layout/favorites_app_card.xml     | 2 --
+ app/src/main/res/layout/watch_next_card.xml        | 2 --
+ 4 files changed, 7 deletions(-)
+
+diff --git a/app/src/main/res/layout/app_card.xml b/app/src/main/res/layout/app_card.xml
+index 76bb7f2..4953ad0 100644
+--- a/app/src/main/res/layout/app_card.xml
++++ b/app/src/main/res/layout/app_card.xml
+@@ -9,11 +9,9 @@
+     android:layout_height="wrap_content"
+     android:layout_marginHorizontal="6dp"
+     android:background="@drawable/card_border_only"
+-    android:clickable="true"
+     android:clipChildren="false"
+     android:clipToPadding="false"
+     android:duplicateParentState="true"
+-    android:longClickable="true"
+     android:orientation="vertical">
+ 
+     <FrameLayout
+diff --git a/app/src/main/res/layout/favorites_add_app_card.xml b/app/src/main/res/layout/favorites_add_app_card.xml
+index fbb85e4..52da1fa 100644
+--- a/app/src/main/res/layout/favorites_add_app_card.xml
++++ b/app/src/main/res/layout/favorites_add_app_card.xml
+@@ -6,7 +6,6 @@
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="350dp"
+     android:layout_height="50dp"
+-    android:clickable="true"
+     android:clipChildren="false"
+     android:clipToPadding="false"
+     android:gravity="center_vertical"
+diff --git a/app/src/main/res/layout/favorites_app_card.xml b/app/src/main/res/layout/favorites_app_card.xml
+index e4841f6..09aa858 100644
+--- a/app/src/main/res/layout/favorites_app_card.xml
++++ b/app/src/main/res/layout/favorites_app_card.xml
+@@ -9,11 +9,9 @@
+     android:layout_width="@dimen/favorite_card_width"
+     android:layout_height="wrap_content"
+     android:layout_marginHorizontal="6dp"
+-    android:clickable="true"
+     android:clipChildren="false"
+     android:clipToPadding="false"
+     android:duplicateParentState="true"
+-    android:longClickable="true"
+     android:orientation="vertical">
+ 
+     <FrameLayout
+diff --git a/app/src/main/res/layout/watch_next_card.xml b/app/src/main/res/layout/watch_next_card.xml
+index 8a57db6..3759c56 100644
+--- a/app/src/main/res/layout/watch_next_card.xml
++++ b/app/src/main/res/layout/watch_next_card.xml
+@@ -8,11 +8,9 @@
+     android:layout_width="@dimen/watch_next_card_width"
+     android:layout_height="wrap_content"
+     android:layout_marginHorizontal="6dp"
+-    android:clickable="true"
+     android:clipChildren="false"
+     android:clipToPadding="false"
+     android:duplicateParentState="true"
+-    android:longClickable="true"
+     android:orientation="vertical">
+ 
+     <FrameLayout
+-- 
+2.43.0
+

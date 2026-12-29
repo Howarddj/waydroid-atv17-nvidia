@@ -61,4 +61,11 @@ Each pull request needs a temporary fork of the target repository (GitHub's "For
   fails and setup restarts in a loop, so the device never reaches the launcher. The patch marks setup complete
   (`DEVICE_PROVISIONED`, `USER_SETUP_COMPLETE`, `TV_USER_SETUP_COMPLETE`) and finishes.
 
+## 5. Mouse clicks do nothing on the TV home screen: LineageOS packages_apps_Catapult
+
+- Also LineageOS Gerrit (project `LineageOS/android_packages_apps_Catapult`, branch `lineage-24.0`). Affects any
+  Catapult device with a mouse or touch screen, not only Waydroid.
+- Patch: [`../engine/patches/packages/apps/Catapult/0001-Catapult-let-mouse-and-touch-clicks-reach-the-cards.patch`](../engine/patches/packages/apps/Catapult/0001-Catapult-let-mouse-and-touch-clicks-reach-the-cards.patch)
+- Not sent.
+
 Patches 1 to 3 were checked with `git apply --check` against WayDroid-ATV's current `lineage-24.0` branches.

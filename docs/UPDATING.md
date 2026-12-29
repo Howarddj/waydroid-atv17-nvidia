@@ -28,6 +28,7 @@ WayDroid-ATV or LineageOS project with `git am -3`. There are no forks to keep i
 | `vendor/waydroid/init` | WayDroid-ATV `main` | 4 |
 | `external/mesa3d` | WayDroid-ATV `lineage-18.1` (its Mesa branch) | 1 |
 | `packages/apps/SetupWizard` | LineageOS `lineage-24.0` | 1 |
+| `packages/apps/Catapult` | LineageOS `lineage-24.0` | 1 |
 
 To check them against WayDroid-ATV's current branches without an Android tree:
 
