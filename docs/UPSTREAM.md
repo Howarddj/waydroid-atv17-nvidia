@@ -4,6 +4,13 @@ Most of the kit's patches only make sense with waydroid-nvidia's vendor image. T
 WayDroid-ATV Android 17 build, so they are worth offering upstream. If one is merged, delete the kit's copy (the build
 also skips a patch whose commit subject is already in the tree).
 
+Sent on 2026-12-29:
+
+- 1: [WayDroid-ATV/android_device_waydroid_waydroid pull requests by Howarddj](https://github.com/WayDroid-ATV/android_device_waydroid_waydroid/pulls/Howarddj)
+- 2: [WayDroid-ATV/android_system_core#1](https://github.com/WayDroid-ATV/android_system_core/pull/1)
+- 3: [WayDroid-ATV/android_frameworks_base#1](https://github.com/WayDroid-ATV/android_frameworks_base/pull/1)
+- 4: not sent (LineageOS Gerrit)
+
 Each pull request needs a temporary fork of the target repository (GitHub's "Fork", then delete it after the merge).
 
 ## 1. Keyboard layout is never loaded: WayDroid-ATV/android_device_waydroid_waydroid
