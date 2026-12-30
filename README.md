@@ -23,7 +23,7 @@ Google apps and Play Store, Kodi and SmartTube playing video. See [Known limits]
 ## Before you start
 
 - Arch Linux, x86_64, with waydroid-nvidia installed and working in its normal (Android 13) nvidia-prolapse mode.
-- About 300 GB free on one disk (SSD strongly recommended), 16 GB RAM minimum (32 GB+ comfortable, add swap or zram
+- About 250 GB free on one disk (SSD strongly recommended), 16 GB RAM minimum (32 GB+ comfortable, add swap or zram
   below that).
 - The `[multilib]` repository enabled in `/etc/pacman.conf`, and `yay` or `paru` (for the AUR package
   `lineageos-devel`).
@@ -49,6 +49,7 @@ run `./run.sh` again and it continues.
 | `./run.sh restore` | back to your Android 13 setup: system image, vendor image, apps and data |
 | `./run.sh report` | one file with build errors and a filtered Android log, to send for help |
 | `./run.sh status` | what's done |
+| `./run.sh slim` | re-download a source tree that was synced with full git history, without it (keeps `out/`; asks first) |
 
 Options: `--yes`, `--tree DIR`, `--jobs N`, `--resync` (update the sources), `--no-gapps`.
 `GTV_APPS=0 ./run.sh build` keeps vendor/gapps_tv's own Google TV apps instead of the emulator-image ones.

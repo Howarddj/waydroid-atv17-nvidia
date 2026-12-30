@@ -7,6 +7,7 @@
 #   ./run.sh restore        go back to your Android 13 waydroid-nvidia setup (asks first)
 #   ./run.sh report         collect the last build log + an Android boot log into one file to send for help
 #   ./run.sh status         what has been done so far
+#   ./run.sh slim           re-download a tree synced with full git history without it (asks first)
 #
 # Options: --yes (answer yes to every question)   --tree DIR (where the 300 GB source tree goes)
 #          --jobs N   --resync (sync the source tree again)   --no-gapps
@@ -64,7 +65,7 @@ while [ $# -gt 0 ]; do
         --resync) RESYNC=1 ;;
         --no-gapps) GAPPS=false ;;
         -h|--help) usage 0 ;;
-        all|build|install|restore|report|status) [ -z "$CMD" ] || { echo "only one command at a time" >&2; usage 2; }; CMD=$1 ;;
+        all|build|install|restore|report|status|slim) [ -z "$CMD" ] || { echo "only one command at a time" >&2; usage 2; }; CMD=$1 ;;
         __root-install|__root-restore) CMD=$1; shift; break ;;
         *) echo "unknown argument: $1" >&2; usage 2 ;;
     esac
@@ -178,6 +179,41 @@ root_restore() {
     command -v waydroid-nvidia-setup >/dev/null || die "waydroid-nvidia-setup not found; the system image is back, run it yourself once it is"
     waydroid-nvidia-setup || die "waydroid-nvidia-setup failed (output above). The Android 13 system image is back in place."
     ok "restored. The Android 13 backup stays in $INST/a13 (delete it once you no longer need it)"
+}
+
+step_slim() {   # drop the git history of a tree synced before the kit used --depth=1
+    [ -n "${TREE:-}" ] && [ -d "$TREE/.repo/manifests" ] || die "no source tree found (set one with --tree DIR)"
+    local depth; depth=$(git -C "$TREE/.repo/manifests" config repo.depth 2>/dev/null)
+    if [ "$depth" = 1 ]; then ok "$TREE already syncs without history"; return 0; fi
+    say "slim the source tree: download it again without git history"
+    echo "Tree: $TREE"
+    echo "Measuring the git data (.repo) ..."
+    du -sh "$TREE/.repo" 2>/dev/null | sed 's/^/  now: /'
+    echo "This deletes the git data in .repo and the checked-out sources. It keeps the build output (out/),"
+    echo "the compiler cache (.ccache) and the Google TV image cache (.a17-cache), then syncs the sources again"
+    echo "without history: about 40 GB to download, after which .repo is typically 30-45 GB."
+    echo "Every source file comes back new, so the next build recompiles most of Android (ccache helps)."
+    ask "Delete the history and source checkout and download them again?" n || { echo "nothing changed"; return 0; }
+    (
+        set -e
+        # shellcheck disable=SC1091
+        . "$ENGINE/pins.env"
+        [ -n "$LINEAGE_REPO_URL" ] && [ -n "$LINEAGE_BRANCH" ]
+        cd "$TREE/.repo/manifests" && cd "$TREE"
+        [ "$(pwd -P)" = "$(cd "$TREE" && pwd -P)" ] && [ -d .repo/manifests ]
+        for e in .* *; do
+            case "$e" in .|..|.repo|out|.ccache|.a17-cache) continue ;; esac
+            rm -rf -- "$TREE/$e"
+        done
+        for e in "$TREE"/.repo/* "$TREE"/.repo/.*; do
+            case "${e##*/}" in .|..|manifests|manifests.git|manifest.xml|repo|local_manifests) continue ;; esac
+            rm -rf -- "$e"
+        done
+        repo init -u "$LINEAGE_REPO_URL" -b "$LINEAGE_BRANCH" --git-lfs --depth=1
+    ) || die "slimming $TREE stopped; run ./run.sh build to sync it again"
+    rm -f "$STATE/done.sync" "$STATE/done.build"
+    ok "history and checkout removed; .repo is now $(du -sh "$TREE/.repo" 2>/dev/null | cut -f1)"
+    echo "Next: ./run.sh build   (downloads the sources again, then builds)"
 }
 
 case "$CMD" in
@@ -520,6 +556,7 @@ step_status() {
 
 case "$CMD" in
     status) step_status ;;
+    slim) step_slim ;;
     report) step_report ;;
     restore) step_restore ;;
     install) [ -f "$BUNDLE/BUILD-RECORD.json" ] || die "waydroid-nvidia is not installed"; step_install ;;

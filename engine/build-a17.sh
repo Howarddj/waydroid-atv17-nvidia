@@ -96,7 +96,8 @@ preflight() {
 sync() {
     step "sync $LINEAGE_BRANCH + WayDroid-ATV $ATV_VENDOR_BRANCH manifests (SDK $WAYDROID_PATCH_SDK)"
     mkdir -p "$TREE" && cd "$TREE" || die "cannot enter $TREE"
-    [ -d .repo ] || repo init -u "$LINEAGE_REPO_URL" -b "$LINEAGE_BRANCH" --git-lfs || die "repo init failed"
+    # --depth=1: no git history (the build and the patches need none); saves tens of GB in .repo
+    [ -d .repo ] || repo init -u "$LINEAGE_REPO_URL" -b "$LINEAGE_BRANCH" --git-lfs --depth=1 || die "repo init failed"
     repo sync build/make || die "repo sync build/make failed"
     # same as WayDroid-ATV's BUILDING.md: the generator drops 00-remotes/01-removes/02-waydroid.xml into local_manifests
     local gen="https://raw.githubusercontent.com/WayDroid-ATV/android_vendor_waydroid/$ATV_VENDOR_BRANCH/manifest_scripts/generate-manifest.sh"

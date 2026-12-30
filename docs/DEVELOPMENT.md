@@ -162,6 +162,8 @@ vendor ELFs that are neither in `/vendor` nor LLNDK), the crash buffer, package 
 
 ## Builds after the first
 
+- The source tree is synced without git history (`repo init --depth=1`); `./run.sh slim` converts a tree synced
+  before that. Nothing in the build or the patches needs the history.
 - Sources are re-synced only with `--resync`; the kit's patches are checked on every run and applied where missing.
 - `m installclean` runs when the GApps setting or the Google TV app set changes, so no old APKs stay in `out/`.
 - An incremental build needs about 15 GB free; the first one about 300 GB.
