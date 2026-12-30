@@ -23,7 +23,7 @@ Google apps and Play Store, Kodi and SmartTube playing video. See [Known limits]
 ## Before you start
 
 - Arch Linux, x86_64, with waydroid-nvidia installed and working in its normal (Android 13) nvidia-prolapse mode.
-- About 250 GB free on one disk (SSD strongly recommended), 16 GB RAM minimum (32 GB+ comfortable, add swap or zram
+- About 300 GB free on one disk (SSD strongly recommended), 16 GB RAM minimum (32 GB+ comfortable, add swap or zram
   below that).
 - The `[multilib]` repository enabled in `/etc/pacman.conf`, and `yay` or `paru` (for the AUR package
   `lineageos-devel`).
