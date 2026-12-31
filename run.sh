@@ -95,6 +95,22 @@ container_stop() {
     die "waydroid-container.service did not stop"
 }
 
+gpu_awake() {   # gpu_awake on|restore: keep NVIDIA GPUs at full power while the gate runs
+    # A laptop dGPU idles in runtime D3; NVK then fails with RM status 0x11 (NV_ERR_GPU_NOT_FULL_POWER).
+    local d f
+    for d in "$R"/sys/bus/pci/devices/*; do
+        [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] || continue
+        case "$(cat "$d/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
+        f=$d/power/control; [ -w "$f" ] || continue
+        if [ "$1" = on ]; then
+            cat "$f" > "$INST/.power-control.${d##*/}" 2>/dev/null && echo on > "$f"
+        elif [ -f "$INST/.power-control.${d##*/}" ]; then
+            cat "$INST/.power-control.${d##*/}" > "$f"; rm -f "$INST/.power-control.${d##*/}"
+        fi
+    done
+    [ "$1" != on ] || sleep 1
+}
+
 vendor_install() {   # vendor_install IMAGES VENDOR_ZIP VENDOR_CHANNEL: waydroid-nvidia's installer, which gates first
     # The gate copies the image's bionic linker from the Android 13 (flattened APEX, VNDK) paths, which
     # Android 17 does not have. While it runs, system.img is a stand-in with those paths filled from the
@@ -109,7 +125,9 @@ vendor_install() {   # vendor_install IMAGES VENDOR_ZIP VENDOR_CHANNEL: waydroid
     elif [ "$rc" != 3 ]; then
         warn "could not prepare the stand-in system image (above)"; rm -f "$shim"; return 1
     fi
+    gpu_awake on
     python3 "$VTOOL" install --zip "$vzip" --channel "$vchan"; rc=$?
+    gpu_awake restore
     if [ "$swapped" = 1 ]; then
         rm -f "$images/system.img" && mv "$aside" "$images/system.img" || { warn "putting the Android 17 system.img back failed: it is $aside"; return 1; }
     fi
