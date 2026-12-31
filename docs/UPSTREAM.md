@@ -75,6 +75,8 @@ Each pull request needs a temporary fork of the target repository (GitHub's "For
   [yuliskov/SmartTubeNext](https://github.com/yuliskov/SmartTubeNext/issues), pull request to SharedModules, branch
   `Howarddj/SharedModules:fix-x86_64-update-abi`.
 - Patch: [`upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch`](upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch)
+- Sent: issue [yuliskov/SmartTube#6774](https://github.com/yuliskov/SmartTube/issues/6774), pull request
+  [yuliskov/SharedModules#24](https://github.com/yuliskov/SharedModules/pull/24). (SmartTubeNext is now named SmartTube.)
 - Until it is merged, update SmartTube by installing `smarttube_stable_x86.apk` from its GitHub releases.
 
 Issue title: **In-app update fails on x86_64 devices (INSTALL_FAILED_NO_MATCHING_ABIS)**
