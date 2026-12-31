@@ -112,9 +112,30 @@ sync() {
     if [ ! -f .a17-base-patches-applied ]; then
         ( export TERM=dumb; . build/envsetup.sh >/dev/null && apply-waydroid-patches ) 2>&1 | tee .a17-base-patches.log |
             grep -E "Project|Applying|Conflicts|Already|INFO|WARNING|ALERT" || true
-        grep -q "All patches applied fine" .a17-base-patches.log || die "Waydroid base patches did not apply cleanly (see $TREE/.a17-base-patches.log)"
+        grep -q "All patches applied fine" .a17-base-patches.log || base_patch_conflicts ||
+            die "Waydroid base patches did not apply cleanly (see $TREE/.a17-base-patches.log)"
         touch .a17-base-patches-applied
     fi
+}
+
+# Some Waydroid base patches were written before LineageOS moved an app's sources under app/src/main (SetupWizard).
+# With full git history, git am -3 follows the rename; a shallow tree lacks the old blobs, so the patch conflicts.
+# Retry each conflicting patch with its paths moved under app/src/main; anything that still fails stops the build.
+base_patch_conflicts() {
+    local base=vendor/extra/waydroid-patches/base-patches-${SDK_LEVEL:-37} rel proj ok=0
+    rel=$(grep -oE 'Conflicts +[^ ]+\.patch' .a17-base-patches.log | awk '{print $2}' | sort -u)
+    [ -n "$rel" ] || return 1
+    for rel in $rel; do
+        proj=$(dirname "$rel")
+        [ -f "$base/$rel" ] && [ -d "$proj/app/src/main" ] || return 1
+        git -C "$proj" am --abort >/dev/null 2>&1 || true
+        if git -C "$proj" log --format=%s -n 50 | grep -Fxq -- "$(git mailinfo /dev/null /dev/null < "$base/$rel" | sed -n 's/^Subject: //p')"; then
+            echo "already applied: $rel"; continue
+        fi
+        git -C "$proj" am --directory=app/src/main "$TREE/$base/$rel" >/dev/null 2>&1 || { git -C "$proj" am --abort >/dev/null 2>&1; return 1; }
+        echo "applied under app/src/main: $rel"
+    done
+    return 0
 }
 
 patches() {
