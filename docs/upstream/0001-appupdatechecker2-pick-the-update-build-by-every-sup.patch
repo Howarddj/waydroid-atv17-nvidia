@@ -1,0 +1,128 @@
+From ef00fd94b502d27bdbbe6b70a36d6550a76dffad Mon Sep 17 00:00:00 2001
+From: Howarddj <Howarddj@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 12:30:29 +0000
+Subject: [PATCH] appupdatechecker2: pick the update build by every supported
+ ABI
+
+Only the primary ABI was looked up in the update manifest. x86_64
+devices have no downloadUrlList_x86_64 entry, so they got the default
+armeabi-v7a build, which fails with INSTALL_FAILED_NO_MATCHING_ABIS
+where 32-bit ARM is not supported (for example Waydroid, Android-x86
+without 32-bit ARM translation).
+
+Now the primary ABI is tried first, then other supported ABIs of the
+same family (x86 for x86_64), then any other supported ABI, and the
+default list only when none of them is listed. Devices whose primary
+ABI is listed behave exactly as before.
+---
+ .../core/AppVersionChecker.java               | 59 ++++++++++++++++++-
+ .../sharedutils/helpers/DeviceHelpers.java    | 16 +++++
+ 2 files changed, 73 insertions(+), 2 deletions(-)
+
+diff --git a/appupdatechecker2/src/main/java/com/liskovsoft/appupdatechecker2/core/AppVersionChecker.java b/appupdatechecker2/src/main/java/com/liskovsoft/appupdatechecker2/core/AppVersionChecker.java
+index 3ee8a3e..c297470 100644
+--- a/appupdatechecker2/src/main/java/com/liskovsoft/appupdatechecker2/core/AppVersionChecker.java
++++ b/appupdatechecker2/src/main/java/com/liskovsoft/appupdatechecker2/core/AppVersionChecker.java
+@@ -144,8 +144,10 @@ public class AppVersionChecker {
+ 
+         final Uri[] downloadUrls;
+ 
+-        if (mVersionInfo.has("downloadUrlList_" + DeviceHelpers.getPrimaryAbi())) {
+-            JSONArray urls = mVersionInfo.getJSONArray("downloadUrlList_" + DeviceHelpers.getPrimaryAbi());
++        String abiKey = findAbiKey(mVersionInfo, DeviceHelpers.getSupportedAbis());
++
++        if (abiKey != null) {
++            JSONArray urls = mVersionInfo.getJSONArray(abiKey);
+             downloadUrls = parse(urls);
+         } else if (mVersionInfo.has("downloadUrlList")) {
+             JSONArray urls = mVersionInfo.getJSONArray("downloadUrlList");
+@@ -192,6 +194,59 @@ public class AppVersionChecker {
+         mListener.onChangelogReceived(false, latestVersionName, latestVersionNumber, changelog, downloadUrls);
+     }
+ 
++    /**
++     * Picks the "downloadUrlList_ABI" key to use for this device. Order: the primary ABI, then
++     * other supported ABIs of the same family (an x86_64 device that also runs x86 gets the x86
++     * build), then any other supported ABI. Returns null when none is listed, so the default
++     * "downloadUrlList" is used.<br/>
++     * Before, only the primary ABI was tried: x86_64 devices have no "downloadUrlList_x86_64" and got
++     * the default armeabi-v7a build, which fails with INSTALL_FAILED_NO_MATCHING_ABIS where 32-bit ARM
++     * is not supported.
++     */
++    @Nullable
++    static String findAbiKey(JSONObject versionInfo, String[] supportedAbis) {
++        if (versionInfo == null || supportedAbis == null || supportedAbis.length == 0 || supportedAbis[0] == null) {
++            return null;
++        }
++
++        String family = abiFamily(supportedAbis[0]);
++        List<String> ordered = new ArrayList<>();
++
++        for (String abi : supportedAbis) {
++            if (abi != null && abiFamily(abi).equals(family)) {
++                ordered.add(abi);
++            }
++        }
++
++        for (String abi : supportedAbis) {
++            if (abi != null && !ordered.contains(abi)) {
++                ordered.add(abi);
++            }
++        }
++
++        for (String abi : ordered) {
++            if (versionInfo.has("downloadUrlList_" + abi)) {
++                return "downloadUrlList_" + abi;
++            }
++        }
++
++        return null;
++    }
++
++    private static String abiFamily(String abi) {
++        abi = abi.toLowerCase();
++
++        if (abi.startsWith("x86")) {
++            return "x86";
++        } else if (abi.startsWith("arm")) {
++            return "arm";
++        } else if (abi.startsWith("mips")) {
++            return "mips";
++        }
++
++        return abi;
++    }
++
+     private Uri[] parse(JSONArray urls) {
+         List<Uri> res = new ArrayList<>();
+         for (int i = 0; i < urls.length(); i++) {
+diff --git a/sharedutils/src/main/java/com/liskovsoft/sharedutils/helpers/DeviceHelpers.java b/sharedutils/src/main/java/com/liskovsoft/sharedutils/helpers/DeviceHelpers.java
+index 6d4b86d..2d27ca3 100644
+--- a/sharedutils/src/main/java/com/liskovsoft/sharedutils/helpers/DeviceHelpers.java
++++ b/sharedutils/src/main/java/com/liskovsoft/sharedutils/helpers/DeviceHelpers.java
+@@ -233,6 +233,22 @@ public final class DeviceHelpers {
+         return primaryAbi;
+     }
+ 
++    /**
++     * All ABIs this device can run, most preferred first (Build.SUPPORTED_ABIS on API 21+).
++     */
++    @SuppressWarnings("deprecation")
++    public static String[] getSupportedAbis() {
++        if (Build.VERSION.SDK_INT >= 21 && Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0) {
++            return Build.SUPPORTED_ABIS;
++        }
++
++        if (Build.CPU_ABI2 != null && !Build.CPU_ABI2.isEmpty() && !Build.CPU_ABI2.equals(Build.CPU_ABI)) {
++            return new String[]{Build.CPU_ABI, Build.CPU_ABI2};
++        }
++
++        return new String[]{Build.CPU_ABI};
++    }
++
+     public enum ArchType {
+         ARM_V7, ARM_64, X86, X86_64, MIPS, UNKNOWN
+     }
+-- 
+2.43.0
+

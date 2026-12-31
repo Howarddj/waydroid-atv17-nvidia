@@ -68,4 +68,54 @@ Each pull request needs a temporary fork of the target repository (GitHub's "For
 - Patch: [`../engine/patches/packages/apps/Catapult/0001-Catapult-let-mouse-and-touch-clicks-reach-the-cards.patch`](../engine/patches/packages/apps/Catapult/0001-Catapult-let-mouse-and-touch-clicks-reach-the-cards.patch)
 - Not sent.
 
+## 6. SmartTube's in-app updater fails on x86_64: yuliskov/SharedModules
+
+- Not part of the image: SmartTube's updater lives in [yuliskov/SharedModules](https://github.com/yuliskov/SharedModules)
+  (`appupdatechecker2`), a submodule of SmartTubeNext. Issue goes to
+  [yuliskov/SmartTubeNext](https://github.com/yuliskov/SmartTubeNext/issues), pull request to SharedModules, branch
+  `Howarddj/SharedModules:fix-x86_64-update-abi`.
+- Patch: [`upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch`](upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch)
+- Until it is merged, update SmartTube by installing `smarttube_stable_x86.apk` from its GitHub releases.
+
+Issue title: **In-app update fails on x86_64 devices (INSTALL_FAILED_NO_MATCHING_ABIS)**
+
+> The in-app updater installs the armeabi-v7a build on x86_64 devices, and the install fails with
+> `INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113`.
+>
+> `AppVersionChecker` looks up `downloadUrlList_` + the primary ABI (`Build.SUPPORTED_ABIS[0]`). On an x86_64 device
+> that is `x86_64`, and `smarttube_stable2.json` lists only `downloadUrlList_arm64-v8a` and `downloadUrlList_x86`, so
+> it falls back to the default `downloadUrlList` (armeabi-v7a). Devices that cannot run 32-bit ARM apps then cannot
+> update; ones that can get the slower translated build instead of x86.
+>
+> Seen on Waydroid (Android TV 17, x86_64): `ro.product.cpu.abilist=x86_64,arm64-v8a,x86`; the installed build is x86
+> (`primaryCpuAbi=x86`, 32.99). Installing `smarttube_stable_x86.apk` by hand works.
+>
+> A fix in SharedModules: yuliskov/SharedModules#PR. Adding `downloadUrlList_x86_64` (pointing at the x86 APK) to the
+> manifest would also fix it.
+
+Pull request title: **appupdatechecker2: pick the update build by every supported ABI**
+
+> Fixes yuliskov/SmartTubeNext#ISSUE.
+>
+> Only the primary ABI was looked up in the update manifest. x86_64 devices have no `downloadUrlList_x86_64`, so they
+> got the default armeabi-v7a build, which fails with `INSTALL_FAILED_NO_MATCHING_ABIS` where 32-bit ARM is not
+> supported.
+>
+> Now `findAbiKey` tries the primary ABI, then other supported ABIs of the same family (x86 for x86_64), then any
+> other supported ABI, and uses the default list only when none is listed. Devices whose primary ABI is listed
+> (arm64-v8a, x86) behave exactly as before. `DeviceHelpers.getSupportedAbis()` covers API 17 to 20 with
+> `CPU_ABI`/`CPU_ABI2`.
+>
+> Checked the selection against the current `smarttube_stable2.json` keys:
+>
+> | Device ABIs | Before | After |
+> |---|---|---|
+> | x86_64, arm64-v8a, x86 (Waydroid) | armeabi-v7a (fails) | x86 |
+> | x86_64, x86, arm64-v8a, armeabi-v7a (emulator, Android-x86) | armeabi-v7a | x86 |
+> | x86_64, arm64-v8a | armeabi-v7a (fails) | arm64-v8a |
+> | x86_64 | armeabi-v7a (fails) | default (same) |
+> | arm64-v8a, armeabi-v7a | arm64-v8a | arm64-v8a |
+> | armeabi-v7a | default | default |
+> | x86 | x86 | x86 |
+
 Patches 1 to 3 were checked with `git apply --check` against WayDroid-ATV's current `lineage-24.0` branches.
