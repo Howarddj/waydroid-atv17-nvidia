@@ -119,8 +119,9 @@ sync() {
 }
 
 # Some Waydroid base patches were written before LineageOS moved an app's sources under app/src/main (SetupWizard).
-# With full git history, git am -3 follows the rename; a shallow tree lacks the old blobs, so the patch conflicts.
-# Retry each conflicting patch with its paths moved under app/src/main; anything that still fails stops the build.
+# The patch was written against the old layout, so it conflicts on current trees.
+# Retry each conflicting patch with its paths moved under app/src/main and one line of context (upstream also
+# reworded lines near the change); anything that still fails stops the build.
 base_patch_conflicts() {
     local base=vendor/extra/waydroid-patches/base-patches-${SDK_LEVEL:-37} rel proj ok=0
     rel=$(grep -oE 'Conflicts +[^ ]+\.patch' .a17-base-patches.log | awk '{print $2}' | sort -u)
@@ -132,7 +133,8 @@ base_patch_conflicts() {
         if git -C "$proj" log --format=%s -n 50 | grep -Fxq -- "$(git mailinfo /dev/null /dev/null < "$base/$rel" | sed -n 's/^Subject: //p')"; then
             echo "already applied: $rel"; continue
         fi
-        git -C "$proj" am --directory=app/src/main "$TREE/$base/$rel" >/dev/null 2>&1 || { git -C "$proj" am --abort >/dev/null 2>&1; return 1; }
+        echo "retrying under app/src/main: $rel"
+        git -C "$proj" am -C1 --directory=app/src/main "$TREE/$base/$rel" >/dev/null 2>&1 || { git -C "$proj" am --abort >/dev/null 2>&1; return 1; }
         echo "applied under app/src/main: $rel"
     done
     return 0
