@@ -74,9 +74,12 @@ Each pull request needs a temporary fork of the target repository (GitHub's "For
   (`appupdatechecker2`), a submodule of SmartTubeNext. Issue goes to
   [yuliskov/SmartTubeNext](https://github.com/yuliskov/SmartTubeNext/issues), pull request to SharedModules, branch
   `Howarddj/SharedModules:fix-x86_64-update-abi`.
-- Patch: [`upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch`](upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch)
+- Patches: [`upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch`](upstream/0001-appupdatechecker2-pick-the-update-build-by-every-sup.patch),
+  [`upstream/0002-appupdatechecker2-skip-empty-per-ABI-download-lists.patch`](upstream/0002-appupdatechecker2-skip-empty-per-ABI-download-lists.patch)
 - Sent: issue [yuliskov/SmartTube#6774](https://github.com/yuliskov/SmartTube/issues/6774), pull request
   [yuliskov/SharedModules#24](https://github.com/yuliskov/SharedModules/pull/24). (SmartTubeNext is now named SmartTube.)
+  An earlier pull request, [yuliskov/SharedModules#21](https://github.com/yuliskov/SharedModules/pull/21), fixes the same
+  bug but tries ABIs in device order, so this image would get the translated arm64 build; #24 prefers x86.
 - Until it is merged, update SmartTube by installing `smarttube_stable_x86.apk` from its GitHub releases.
 
 Issue title: **In-app update fails on x86_64 devices (INSTALL_FAILED_NO_MATCHING_ABIS)**
